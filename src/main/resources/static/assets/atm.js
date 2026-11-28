@@ -6,6 +6,8 @@ const stage = document.querySelector("#stage"),
 let current,
   busy = false,
   polling = false;
+const formatTransactionDate = value =>
+  value ? new Intl.DateTimeFormat("zh-TW", {timeZone:"Asia/Taipei"}).format(new Date(value)) : "—";
 const currency = "新土幣";
 const money = (n) => Number(n).toLocaleString("zh-TW") + " " + currency;
 const buttonEnglish = new Map([
@@ -164,7 +166,7 @@ function render(v) {
       shell(
         "歡迎使用吃土銀行 ATM",
         "請按「開始使用」",
-        '<img class="card-icon" src="/assets/card.svg" alt="模擬金融卡">',
+        '<img class="card-icon" src="/assets/brand/eat-soil-bank-logo.svg" alt="模擬金融卡">',
       );
       dock.append(button("開始使用", () => act("start")));
       break;
@@ -252,7 +254,7 @@ function render(v) {
       const c = shell(
         "請取回卡片",
         "",
-        '<img class="card-icon" src="/assets/card.svg" alt="退出的金融卡">',
+        '<img class="card-icon" src="/assets/brand/eat-soil-bank-logo.svg" alt="退出的金融卡">',
       );
       const pill = document.createElement("div");
       pill.className = "pill";
@@ -310,11 +312,11 @@ function render(v) {
       break;
     case "receipt": {
       stage.innerHTML = `<article class="receipt-panel">
-        <header class="receipt-head"><h1>交易明細</h1><p>交易成功</p></header>
+        <header class="receipt-head"><div class="screen-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt="">吃土銀行 · EAT SOIL BANK</div><h1>交易明細</h1><p>交易成功</p></header>
         <dl class="receipt-summary">
           <div><dt>交易類別</dt><dd>提款</dd></div>
           <div><dt>交易金額</dt><dd class="receipt-amount">${money(v.amount)}</dd></div>
-          <div><dt>交易日期</dt><dd>${new Intl.DateTimeFormat("zh-TW", {timeZone:"Asia/Taipei"}).format(new Date(v.transactionTime))}</dd></div>
+          <div><dt>交易日期</dt><dd>${formatTransactionDate(v.transactionTime)}</dd></div>
         </dl>
         <dl class="receipt-private">
           <div><dt>交易帳號</dt><dd aria-label="帳號已隱藏">•••• ••••</dd></div>

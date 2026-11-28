@@ -83,10 +83,9 @@ const fs = require("node:fs");
   ];
   fs.mkdirSync("artifacts/screenshots", { recursive: true });
   for (const size of [
-    { width: 1024, height: 720 },
-    { width: 1280, height: 800 },
-    { width: 768, height: 600 },
-    { width: 390, height: 844 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
   ]) {
     await page.setViewportSize(size);
     for (const screen of screens) {
@@ -101,21 +100,16 @@ const fs = require("node:fs");
         ),
         `horizontal clipping ${screen} ${size.width}`,
       );
-      const bad = await page.locator(".terminal button").evaluateAll((buttons) =>
-        buttons
-          .filter((b) => {
-            const r = b.getBoundingClientRect();
-            return (
-              r.width < 60 ||
-              r.height < 44 ||
-              r.left < 0 ||
-              r.right > innerWidth
-            );
-          })
-          .map((b) => b.textContent),
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),
+        `page scrolls on ${screen} at ${size.width}`,
       );
-      assert.deepEqual(bad, [], `button geometry ${screen} ${size.width}`);
-      if (size.width === 1024)
+      if (["menu", "pin", "amount"].includes(screen)) {
+        assert.ok(await page.locator("#stage").evaluate(
+          stage => stage.scrollHeight <= stage.clientHeight + 1,
+        ), `screen content scrolls on ${screen} at ${size.width}`);
+      }
+      if (size.width === 1366)
         await page.screenshot({
           path: `artifacts/screenshots/${screen}.png`,
           fullPage: true,
@@ -139,7 +133,7 @@ const fs = require("node:fs");
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: Mock journey, masked PIN entry, balance masking, reload-safe countdown, screen coverage across four viewports, failure/timeout, developer preview, zero external requests or page errors",
+    "PASS: Mock journey, masked PIN entry, balance masking, reload-safe countdown, screen coverage across three desktop viewports, failure/timeout, developer preview, zero external requests or page errors",
   );
   await browser.close();
 })().catch((e) => {

@@ -19,18 +19,19 @@ const { chromium } = require("playwright");
       const click = name => page.getByRole("button", { name, exact: true }).click();
       const bounds = async () => page.locator(".machine").boundingBox();
       await heading("歡迎使用吃土銀行 ATM");
+      if (process.env.ATM_CAPTURE) await page.screenshot({path:process.env.ATM_CAPTURE + "-" + width + ".png"});
       const initial = await bounds();
-      for (const id of ["reader","banknotes","physical-keys","card-select","mute"]) {
+      assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth));
+      for (const id of ["reader","banknotes","physical-keys","wallet","mute"]) {
         if (id === "banknotes") continue;
         const box = await page.locator("#" + id).boundingBox();
         assert(box && box.y + box.height <= height && box.x + box.width <= width, id);
       }
       await page.locator("#mute").click();
       assert.equal(await page.locator("#mute").getAttribute("aria-pressed"), "true");
-      await page.locator("#card-select").selectOption("ridge");
       await click("開始使用 Start");
       await heading("請插入金融卡");
-      const card = page.locator("#bank-card");
+      const card = page.locator(".test-card[data-card=ridge]");
       const cardBox = await card.boundingBox();
       const reader = await page.locator("#reader").boundingBox();
       const drag = async (x,y) => {
@@ -77,8 +78,9 @@ const { chromium } = require("playwright");
       await heading("請取回卡片");
       await page.waitForTimeout(4700);
       await heading("請取回卡片");
-      assert.match(await card.innerText(), /青嶺銀行/);
-      await card.click();
+      const returned = page.locator("#bank-card");
+      assert.match(await returned.locator("img").getAttribute("src"), /tahang-bank|data:image/);
+      await returned.click();
       await heading("操作已結束");
       await page.close();
     }

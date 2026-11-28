@@ -11,28 +11,27 @@
     <script src="/assets/atm.js" defer></script>
   </head>
   <body>
-    <header class="bank-sign"><span class="soil-mark" aria-hidden="true"></span><div>吃土銀行<small>SOIL ASSET BANK</small></div></header>
+    <header class="bank-sign">
+      <img src="/assets/brand/eat-soil-bank-logo.svg" alt="">
+      <div>吃土銀行<small>EAT SOIL BANK</small></div>
+    </header>
     <main class="machine" aria-label="吃土銀行提款機">
+      <div class="machine-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt=""><span>吃土銀行<small>EAT SOIL BANK</small></span></div>
       <div class="bezel"><div class="terminal">
-      <section id="stage" class="stage" aria-live="polite"></section>
-      <p id="notice" role="alert"></p>
-      <footer id="dock"></footer>
+        <section id="stage" class="stage" aria-live="polite"></section>
+        <p id="notice" role="alert"></p>
+        <footer id="dock"></footer>
       </div></div>
-      <aside class="hardware" aria-label="ATM 實體設備">
-        <div class="machine-label">吃土銀行 <span>ATM</span></div>
-        <section class="bay"><div class="bay-label">金融卡 <small>Card</small></div>
-          <button id="reader" class="slot" aria-label="插卡口" disabled></button>
-          <div class="card-dock">
-            <button id="bank-card" class="bank-card" aria-label="金融卡"><span id="card-bank"></span><i></i><small id="card-number"></small></button>
-          </div>
-          <label class="selector">測試金融卡 <select id="card-select"><option value="soil">吃土銀行</option><option value="ridge">青嶺銀行</option></select></label>
-        </section>
-        <section class="bay"><div class="bay-label">現金 <small>Cash</small></div><div class="slot cash-slot-port"></div><button id="banknotes" class="output notes" aria-label="領取現金" hidden></button></section>
-        <section class="bay"><div class="bay-label">明細表 <small>Receipt</small></div><div class="slot paper-slot"></div><button id="printed-slip" class="output slip" aria-label="領取明細表" hidden></button></section>
-        <div id="physical-keys" class="physical-keys" aria-label="實體鍵盤"></div>
-        <div class="sound-settings"><button id="mute" aria-pressed="false">靜音</button><label>音量 <input id="volume" type="range" min="0" max="1" step=".1" value=".5"></label></div>
-        <small id="execution-mode" class="mode"></small>
-      </aside>
+      <button id="reader" aria-label="插卡口" disabled></button>
+      <div class="output-mask return-mask"><button id="bank-card" class="output return-card" aria-label="取回金融卡" hidden><img alt=""></button></div>
+      <div class="output-mask cash-mask"><button id="banknotes" class="output notes" aria-label="領取現金" hidden></button></div>
+      <div class="output-mask paper-mask"><button id="printed-slip" class="output slip" aria-label="領取明細表" hidden></button></div>
+      <div id="physical-keys" class="physical-keys" aria-label="實體鍵盤"></div>
+      <div id="wallet" class="wallet" aria-label="測試金融卡">
+        <button class="test-card" data-card="soil" aria-label="吃土銀行金融卡 2026"><img src="/assets/cards/eat-soil-bank.webp" alt="" draggable="false"></button>
+        <button class="test-card" data-card="ridge" aria-label="他行金融卡 2027"><img src="/assets/cards/tahang-bank.webp" alt="" draggable="false"></button>
+      </div>
     </main>
+    <div class="sound-settings"><button id="mute" aria-pressed="false">靜音</button><label>音量 <input id="volume" type="range" min="0" max="1" step=".1" value=".5"></label><small id="execution-mode"></small></div>
   </body>
 </html>
