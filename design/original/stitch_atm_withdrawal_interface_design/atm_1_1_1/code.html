@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="zh-TW"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>ATM 主服務選單頁</title>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- BEGIN: CustomStyles -->
+<style data-purpose="atm-custom-styling">
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* 模擬工控觸控螢幕按鈕手感與陰影 */
+    .atm-btn-shadow {
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -2px rgba(0, 0, 0, 0.15);
+    }
+    .atm-btn-shadow:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+<!-- END: CustomStyles -->
+</head>
+<body class="bg-[#ebeef2] flex items-center justify-center min-h-screen p-0 m-0">
+<!-- BEGIN: ATM Screen Container -->
+<!-- 比例嚴格遵循真實實體 ATM 4:3 / 16:10 螢幕，不帶任何網頁 Header 或導航列 -->
+<main class="w-[1024px] h-[720px] bg-[#f8f9fa] flex flex-col justify-between overflow-hidden shadow-2xl relative select-none">
+<!-- BEGIN: MainContentArea -->
+<!-- 上半部主體內容區：左側快速提款直欄 + 右側主服務選單 -->
+<div class="flex-1 flex p-6 gap-6 items-stretch">
+<!-- BEGIN: LeftQuickCashSection -->
+<!-- 左側：綠色垂直色塊 (快速提款) -->
+<section class="w-[240px] bg-[#0c4498] rounded-xl flex flex-col items-center py-4 px-3 shadow-md" data-purpose="quick-withdraw-column">
+<!-- 標題：純白色大粗體字 -->
+<h2 class="text-white text-2xl font-bold tracking-wider mb-3 mt-1">快速提款</h2>
+<!-- 6 個白色大金額按鈕 -->
+<div class="flex-1 w-full flex flex-col justify-between gap-2.5">
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $1,000
+          </button>
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $2,000
+          </button>
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $3,000
+          </button>
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $5,000
+          </button>
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $10,000
+          </button>
+<button class="w-full flex-1 bg-white hover:bg-slate-100 rounded-lg flex items-center justify-center text-[#111827] text-2xl font-extrabold tracking-wide atm-btn-shadow transition-all" type="button">
+            $20,000
+          </button>
+</div>
+</section>
+<!-- END: LeftQuickCashSection -->
+<!-- BEGIN: RightServiceGridSection -->
+<!-- 右側：選擇服務矩陣區塊 -->
+<section class="flex-1 flex flex-col" data-purpose="services-matrix">
+<!-- 頂部大標題 -->
+<div class="h-10 flex items-center mb-3">
+<h1 class="text-[#222222] text-3xl font-extrabold tracking-wider">選擇服務</h1>
+</div>
+<!-- 3x3 服務按鈕矩陣網格 -->
+<div class="flex-1 grid grid-cols-3 grid-rows-3 gap-4 pb-2"><!-- 按鈕 1: 提款 (深藍色) -->
+<button class="relative bg-[#0c4498] hover:bg-[#0a3a82] rounded-xl flex flex-col items-center justify-center text-white atm-btn-shadow p-3 transition-colors" type="button">
+<!-- 左上角按鍵數字編號 -->
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#082e66] text-white text-sm font-bold flex items-center justify-center">1</span>
+<span class="text-3xl font-bold tracking-wider">提款</span>
+<span class="text-sm font-medium mt-1 text-white/95">可提供佰元鈔</span>
+</button>
+<!-- 按鈕 2: 存款 (深藍色) -->
+<button class="relative bg-[#0c4498] hover:bg-[#0a3a82] rounded-xl flex items-center justify-center text-white atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#082e66] text-white text-sm font-bold flex items-center justify-center">2</span>
+<span class="text-3xl font-bold tracking-wider">存款</span>
+</button>
+<!-- 按鈕 3: 轉帳 (深藍色) -->
+<button class="relative bg-[#0c4498] hover:bg-[#0a3a82] rounded-xl flex items-center justify-center text-white atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#082e66] text-white text-sm font-bold flex items-center justify-center">3</span>
+<span class="text-3xl font-bold tracking-wider">轉帳</span>
+</button>
+<!-- 按鈕 4: 繳費/繳稅 (亮黃色 #FFEC5C) -->
+<button class="relative bg-[#FFEC5C] hover:bg-[#f5e24b] rounded-xl flex items-center justify-center text-[#212121] atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#d6c438] text-[#212121] text-sm font-bold flex items-center justify-center">4</span>
+<span class="text-3xl font-bold tracking-wider font-extrabold">繳費/繳稅</span>
+</button>
+<!-- 按鈕 5: 信用卡服務 (亮黃色 #FFEC5C) -->
+<button class="relative bg-[#FFEC5C] hover:bg-[#f5e24b] rounded-xl flex items-center justify-center text-[#212121] atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#d6c438] text-[#212121] text-sm font-bold flex items-center justify-center">5</span>
+<span class="text-3xl font-bold tracking-wider font-extrabold">信用卡服務</span>
+</button>
+<!-- 按鈕 6: 其他服務 (亮黃色 #FFEC5C) -->
+<button class="relative bg-[#FFEC5C] hover:bg-[#f5e24b] rounded-xl flex items-center justify-center text-[#212121] atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#d6c438] text-[#212121] text-sm font-bold flex items-center justify-center">6</span>
+<span class="text-3xl font-bold tracking-wider font-extrabold">其他服務</span>
+</button>
+<!-- 按鈕 7: 愛心捐款 (亮黃色 #FFEC5C) -->
+<button class="relative bg-[#FFEC5C] hover:bg-[#f5e24b] rounded-xl flex items-center justify-center text-[#212121] atm-btn-shadow p-3 transition-colors" type="button">
+<span class="absolute top-2 left-2.5 w-6 h-6 rounded bg-[#d6c438] text-[#212121] text-sm font-bold flex items-center justify-center">7</span>
+<span class="text-3xl font-bold tracking-wider font-extrabold">愛心捐款</span>
+</button>
+<!-- 空位預留區塊 (保持網格結構乾淨) -->
+<div class="invisible"></div>
+<div class="invisible"></div></div>
+</section>
+<!-- END: RightServiceGridSection -->
+</div>
+<!-- END: MainContentArea -->
+<!-- BEGIN: BottomStatusBar -->
+<!-- 底部深黑色/石板灰條：資訊與特定操作列 -->
+<footer class="h-20 bg-[#26282b] flex items-center justify-end px-8 gap-8 border-t border-[#374151]" data-purpose="atm-status-footer">
+<!-- 帳戶餘額區塊 -->
+<div class="flex items-center gap-8 text-white pr-6 border-r border-gray-600">
+<div class="flex flex-col items-center">
+<span class="text-xs text-gray-300 font-semibold tracking-wider">帳戶餘額</span>
+<span class="text-lg font-mono font-bold tracking-widest text-gray-100">*********</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="text-xs text-gray-300 font-semibold tracking-wider">可用餘額</span>
+<span class="text-lg font-mono font-bold tracking-widest text-gray-100">*********</span>
+</div>
+</div>
+<!-- 右側按鍵群 -->
+<div class="flex items-center gap-4">
+<!-- 顯示餘額按鈕 -->
+<button class="h-12 px-6 bg-[#0c4498] hover:bg-[#0a3a82] text-white rounded-lg flex items-center gap-3 font-bold text-lg atm-btn-shadow transition-colors" type="button">
+<span class="w-6 h-6 rounded bg-[#082e66] text-white text-sm font-bold flex items-center justify-center">9</span>
+<span>顯示餘額</span>
+</button>
+<!-- 取消/退卡 按鈕 -->
+<button class="h-12 px-6 bg-[#d93838] hover:bg-[#bf2e2e] text-white rounded-lg flex items-center justify-center font-bold text-lg atm-btn-shadow tracking-wide transition-colors" type="button">
+          取消 / 退卡
+        </button>
+</div>
+</footer>
+<!-- END: BottomStatusBar -->
+</main>
+<!-- END: ATM Screen Container -->
+
+
+</body></html>

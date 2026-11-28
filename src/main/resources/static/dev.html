@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>獨立 Mock 畫面測試工具</title>
+    <link rel="stylesheet" href="/assets/atm.css" />
+    <script src="/assets/dev.js" defer></script>
+  </head>
+  <body>
+    <main class="dev">
+      <h1>Mock 畫面測試工具</h1>
+      <p>
+        第一階段限定：此頁只選擇展示畫面與情境，不是銀行管理工具。帳戶切換、餘額及現金存量調整、交易紀錄與沖正檢查尚待正式文件，不在此階段實作。
+      </p>
+      <label
+        >候選畫面
+        <select id="screen"></select></label
+      ><label
+        >處理畫面展示情境
+        <select id="scenario">
+          <option value="normal">正常畫面</option>
+          <option value="dispenseFailure">吐鈔失敗提示（無扣款／沖正）</option>
+          <option value="timeout">通訊逾時提示（無實際通訊）</option>
+        </select></label
+      >
+      <nav>
+        <button id="preview">套用展示畫面</button
+        ><button id="reset">重置此瀏覽器展示</button
+        ><a href="/" target="_blank" rel="noopener">開啟 ATM 畫面</a>
+      </nav>
+      <p id="status" role="status"></p>
+      <pre id="result"></pre>
+      <p>
+        預覽與 ATM
+        分頁共用同一瀏覽器工作階段。不同瀏覽器互不影響。此工具目前限本機使用。
+      </p>
+    </main>
+  </body>
+</html>
