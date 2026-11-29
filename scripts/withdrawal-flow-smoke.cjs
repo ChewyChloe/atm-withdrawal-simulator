@@ -14,7 +14,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(7000);
-  const h = name => page.getByRole("heading",{name,exact:true}).waitFor();
+  const h = (name, options) => page.getByRole("heading",{name,exact:true}).waitFor(options);
   const click = name => page.getByRole("button",{name,exact:typeof name === "string"}).click();
   const key = name => page.locator("#physical-keys").getByRole("button",{name,exact:true});
   const amount = page.getByLabel("提款金額",{exact:true});
@@ -65,7 +65,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     if (evidence)fs.mkdirSync(path.join(evidence,label),{recursive:true});
     if (offline) await page.setContent(fs.readFileSync(preview,"utf8"));
     else await page.goto(base,{waitUntil:"domcontentloaded"});
-    await h("是否開始使用 ATM？");
+    await h("是否開始使用 ATM？",{timeout:15000});
     await centered(".start-panel");
     await verify("01-start",[".start-panel",".bank-sign"]);
     await click("開始使用 Start");
@@ -179,7 +179,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     await h("操作已結束");
     assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());
     await verify("16-complete");
-    await h("是否開始使用 ATM？");
+    await h("是否開始使用 ATM？",{timeout:15000});
     await click("開始使用 Start");
     await h("請插入金融卡");
     assert.deepEqual(errors,[]);

@@ -9,11 +9,13 @@ function audioProbe() {
   window.audioEvidence=[];
   window.animationEvidence=[];
   window.cameraSamples=[];
+  window.cameraReturnSamples=[];
   document.addEventListener("transitionrun",event=>{
     if(!event.target.matches(".camera-world") || event.propertyName!=="transform")return;
     const element=event.target;
+    const samples=element.dataset.view==="idle" ? cameraReturnSamples : cameraSamples;
     function sample() {
-      cameraSamples.push(new DOMMatrix(getComputedStyle(element).transform).a);
+      samples.push(new DOMMatrix(getComputedStyle(element).transform).a);
       if(element.getAnimations().length)requestAnimationFrame(sample);
     }
     requestAnimationFrame(sample);
@@ -261,7 +263,7 @@ async function transaction(t, width) {
   await s(t,"F33","檢查再次服務","再次服務不可選",async()=>{await heading("操作已結束");assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());});
   await s(t,"F39","查看結束畫面","鏡頭尚未提前拉遠",async()=>{await heading("操作已結束");assert.deepEqual(await physical(),near);});
   await s(t,"F40","等待待機並觀察拉遠","鏡頭經過中間比例",async()=>{
-    await heading("歡迎使用吃土銀行 ATM");await page.waitForFunction(()=>{const a=new DOMMatrix(getComputedStyle(document.querySelector(".camera-world")).transform).a;return a>1.04&&a<1.37;});
+    await heading("歡迎使用吃土銀行 ATM");await page.waitForFunction(()=>cameraReturnSamples.some(a=>a>1.04&&a<1.37));
   });
   await s(t,"F41","等待拉遠完成","待機比例為 1",async()=>{await stable();assert.equal(await scale(),1);});
   if(alternate)await s(t,"F43","他行交易完成後檢查","從插卡到領取、明細及退卡全程完成",async()=>{await heading("歡迎使用吃土銀行 ATM");assert(await page.locator('.test-card[data-card="ridge"]').isVisible());});
