@@ -38,6 +38,24 @@ class MockScreenSessionTest {
         mock.action("select",1000L);mock.action("cancel",null);assertNull(mock.view().amount());
         mock.preview("menu","normal");assertEquals(MockSettings.BALANCE,mock.action("balance",null).balance());
     }
+    @Test void emptyDispensePlanDoesNotAllowCashCollection() {
+        var clock = new TestClock();
+        var mock = new MockScreenSession(clock);
+        mock.preview("menu", "normal");
+        mock.action("select", 105L);
+        assertEquals("processing", mock.action("submit", null).screen());
+
+        clock.now = MockSettings.PROCESS_MILLIS;
+        var failed = mock.view();
+        assertEquals("failure", failed.screen());
+        assertTrue(failed.cashBundle().isEmpty());
+        assertNull(failed.transactionTime());
+        assertEquals("failure", mock.action("takeCash", null).screen());
+
+        clock.now += MockSettings.DEVICE_MILLIS;
+        assertEquals("card", mock.view().screen());
+    }
+
     @Test void invalidInputsAndIndependentSessions() {
         var first=new MockScreenSession(Clock.systemUTC());var second=new MockScreenSession(Clock.systemUTC());
         first.preview("menu","normal");assertEquals("standby",second.view().screen());

@@ -76,9 +76,6 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 .machine .physical-keys button[data-key="清除"] { background:#eabaab; color:#392400; }
 .machine .physical-keys button[data-key="確認"] { background:#347449; color:#fff; }
 .physical-keys button.pressed { transform:translateY(.3cqw); box-shadow:none; }
-.sound-settings { position:fixed; right:10px; bottom:8px; display:flex; align-items:center; gap:8px; font-size:12px; background:#f5f0e8; padding:3px 7px; border-radius:4px; }
-.sound-settings button { font-size:12px; min-height:24px; padding:3px 8px; }
-.sound-settings input { width:70px; vertical-align:middle; }
 @media(max-width:760px) { .bank-sign { top:2%; left:2%; } .machine { margin-top:42px; } .wallet { width:24%; } }
 @media(prefers-reduced-motion:reduce) { .machine * { animation-duration:.01ms!important; } }
 .machine .output[hidden] { display:none; }
@@ -118,3 +115,77 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 .machine .receipt-summary,.machine .keypad button.utility { background:#eee3d3; }
 .machine .receipt-panel dt { color:#665444; }
 .machine .receipt-head img { filter:brightness(0) invert(.93); }
+
+/* Camera composition. Controls and artwork share the world transform. */
+.camera-viewport { position:fixed; inset:0; overflow:clip; }
+.camera-world {
+  position:relative;
+  display:flow-root;
+  height:100%;
+  transform:translate(0,0) scale(1);
+  transform-origin:top left;
+  transition:transform 900ms cubic-bezier(.45,0,.25,1);
+}
+.camera-world::before {
+  content:"";
+  position:absolute;
+  inset:0 0 -15%;
+  background:url('/assets/environment/bank-interior.webp') center/cover no-repeat;
+}
+.bank-sign { left:clamp(145px,11vw,250px); z-index:1; }
+.machine-atm { position:absolute; left:69cqw; top:1.3cqw; font-size:4cqw; letter-spacing:.12em; }
+.wallet { left:92%; top:51%; width:24%; }
+.wallet[hidden] { display:grid; visibility:hidden; }
+button.test-card { filter:drop-shadow(3px 7px 4px #271b12a0); cursor:grab; }
+button.test-card:active { cursor:grabbing; }
+
+.machine .physical-keys button,
+.machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]) {
+  color:transparent;
+  background:transparent;
+  box-shadow:none;
+  border-radius:2px;
+}
+.machine .physical-keys button:active,
+.machine .physical-keys button.pressed {
+  background:#1b130e40;
+  transform:none;
+}
+@media(max-width:760px) { .bank-sign { left:2%; } }
+@media(prefers-reduced-motion:reduce) { .camera-world { transition:none; } }
+
+.camera-world .bank-sign { transition:opacity 500ms ease; }
+.camera-world[data-view="interaction"] .bank-sign { opacity:0; }
+.machine .physical-keys {
+  left:30.65%; top:69.6%; width:34.9%; height:7.9%;
+  grid-template-columns:repeat(3,1fr) .27fr 1.39fr;
+}
+.machine .physical-keys button[data-key="取消"],
+.machine .physical-keys button[data-key="清除"],
+.machine .physical-keys button[data-key="確認"] {
+  position:absolute;
+  left:71%;
+  width:28%;
+  height:23.5%;
+  color:#fff;
+  font-size:1.85cqw;
+  line-height:1;
+  border-radius:.4cqw;
+}
+.machine .physical-keys button[data-key="取消"] { top:7.6%; background:#b73428; }
+.machine .physical-keys button[data-key="清除"] { top:36.4%; left:71.3%; width:28.2%; background:#ecc034; color:#271d05; }
+.machine .physical-keys button[data-key="確認"] { top:68.4%; left:71.3%; width:29.3%; height:25.6%; background:#26714f; }
+.machine .physical-keys button.pressed { filter:brightness(.76); }
+@media(prefers-reduced-motion:reduce) { .camera-world .bank-sign { transition:none; } }
+.machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]) {
+  grid-area:auto;
+  align-self:auto;
+  margin:0;
+  display:grid;
+  place-items:center;
+  white-space:nowrap;
+}
+.machine .quick-column button { font-size:1.85cqw; white-space:nowrap; }
+
+.exchange-option { display:flex; gap:.6cqw; align-items:center; font-size:2.4cqw; cursor:pointer; }
+.exchange-option input { accent-color:var(--blue); }

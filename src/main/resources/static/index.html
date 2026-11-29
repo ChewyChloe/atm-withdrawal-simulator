@@ -7,16 +7,18 @@
     <link rel="stylesheet" href="/assets/atm.css" />
     <link rel="stylesheet" href="/assets/machine.css" />
     <script src="/assets/java-adapter.js" defer></script>
+    <script src="/assets/camera.js" defer></script>
     <script src="/assets/machine.js" defer></script>
     <script src="/assets/atm.js" defer></script>
   </head>
   <body>
+    <div class="camera-viewport"><div class="camera-world">
     <header class="bank-sign">
       <img src="/assets/brand/eat-soil-bank-logo.svg" alt="">
       <div>吃土銀行<small>EAT SOIL BANK</small></div>
     </header>
     <main class="machine" aria-label="吃土銀行提款機">
-      <div class="machine-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt=""><span>吃土銀行<small>EAT SOIL BANK</small></span></div>
+      <div class="machine-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt=""><span>吃土銀行<small>EAT SOIL BANK</small></span><strong class="machine-atm">ATM</strong></div>
       <div class="bezel"><div class="terminal">
         <section id="stage" class="stage" aria-live="polite"></section>
         <p id="notice" role="alert"></p>
@@ -32,6 +34,6 @@
         <button class="test-card" data-card="ridge" aria-label="他行金融卡 2027"><img src="/assets/cards/tahang-bank.webp" alt="" draggable="false"></button>
       </div>
     </main>
-    <div class="sound-settings"><button id="mute" aria-pressed="false">靜音</button><label>音量 <input id="volume" type="range" min="0" max="1" step=".1" value=".5"></label><small id="execution-mode"></small></div>
+    </div></div>
   </body>
 </html>

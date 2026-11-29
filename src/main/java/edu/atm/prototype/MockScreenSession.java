@@ -11,6 +11,7 @@ public final class MockScreenSession {
     private String scenario = "normal";
     private Long amount;
     private long deadline;
+    private boolean exchangeThousand;
     private boolean reveal;
     private int pinFailures;
     private String cardId;
@@ -21,12 +22,14 @@ public final class MockScreenSession {
     public record Banknote(int denomination, long count) {}
 
     public record View(String screen, Long amount, Long balance, int remainingSeconds,
-                       String scenario, long[] quickAmounts, boolean mock, String cardId, List<Banknote> cashBundle, java.time.Instant transactionTime) {}
+                       String scenario, long[] quickAmounts, boolean mock, String cardId, List<Banknote> cashBundle, java.time.Instant transactionTime, boolean canExchangeThousand) {}
 
     public synchronized View view() {
         long now = clock.millis();
         if (screen.equals("processing") && now >= deadline) {
-            open(scenario.equals("normal") ? "cash" : scenario.equals("timeout") ? "timeout" : "failure");
+            if (scenario.equals("timeout")) open("timeout");
+            else if (scenario.equals("normal") && !planCashBundle().isEmpty()) open("cash");
+            else open("failure");
         }
         if (screen.equals("card") && now >= deadline) open("timeout");
         else if (now >= deadline) {
@@ -35,14 +38,20 @@ public final class MockScreenSession {
         }
         int remaining = screen.equals("card") ? (int)Math.max(0, (deadline - now + 999) / 1000) : 0;
         return new View(screen, amount, reveal && screen.equals("menu") ? MockSettings.BALANCE : null,
-                remaining, scenario, MockSettings.QUICK_AMOUNTS.clone(), true, cardId, cashBundle(), transactionTime);
+                remaining, scenario, MockSettings.QUICK_AMOUNTS.clone(), true, cardId, screen.equals("cash") ? planCashBundle() : List.of(), transactionTime, screen.equals("confirm") && canExchangeThousand());
     }
 
-    private List<Banknote> cashBundle() {
-        if (!screen.equals("cash") || amount == null || amount % 100 != 0) return List.of();
+    private boolean canExchangeThousand() {
+        return amount != null && amount >= 1000 && amount % 100 == 0;
+    }
+
+    private List<Banknote> planCashBundle() {
+        if (amount == null || amount % 100 != 0) return List.of();
         var notes = new java.util.ArrayList<Banknote>();
-        if (amount >= 1000) notes.add(new Banknote(1000, amount / 1000));
-        if (amount % 1000 != 0) notes.add(new Banknote(100, amount % 1000 / 100));
+        long thousands = amount / 1000 - (exchangeThousand ? 1 : 0);
+        long hundreds = amount % 1000 / 100 + (exchangeThousand ? 10 : 0);
+        if (thousands > 0) notes.add(new Banknote(1000, thousands));
+        if (hundreds > 0) notes.add(new Banknote(100, hundreds));
         return List.copyOf(notes);
     }
 
@@ -93,7 +102,12 @@ public final class MockScreenSession {
                     amount = value; open(value > MockSettings.BALANCE ? "insufficient" : "confirm");
                 }
             }
-            case "submit" -> { if (screen.equals("confirm")) open("processing"); } // 重複送出不重啟處理。
+            case "submit", "submitSmallNotes" -> {
+                if (screen.equals("confirm")) {
+                    exchangeThousand = action.equals("submitSmallNotes") && canExchangeThousand();
+                    open("processing");
+                }
+            } // 重複送出不重啟處理。
             case "takeCash" -> { if (screen.equals("cash")) open("receiptPrompt"); }
             case "takeReceipt" -> { if (screen.equals("printingReceipt")) open("services"); }
             case "takeCard" -> { if (screen.equals("card")) open("complete"); }
@@ -112,6 +126,7 @@ public final class MockScreenSession {
             throw new IllegalArgumentException("未知的展示情境");
         scenario = selectedScenario;
         amount = List.of("confirm", "processing", "cash", "printingReceipt", "receipt", "receiptPrompt", "services").contains(target) ? 1000L : null;
+        exchangeThousand = false;
         cardId = List.of("standby", "insert").contains(target) ? null : "soil";
         transactionTime = amount == null ? null : clock.instant();
         open(target);

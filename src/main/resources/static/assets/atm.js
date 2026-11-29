@@ -231,7 +231,16 @@ function render(v) {
       r.className = "receipt";
       r.innerHTML = `<span>提款金額</span><strong>${money(v.amount)}</strong>`;
       c.append(r);
-      nav(true, "確認提款", () => act("submit"));
+      let exchange;
+      if (v.canExchangeThousand) {
+        const option = document.createElement("label");
+        option.className = "exchange-option";
+        exchange = document.createElement("input");
+        exchange.type = "checkbox";
+        option.append(exchange, "將 1,000 新土幣換成 10 張百元鈔");
+        c.append(option);
+      }
+      nav(true, "確認提款", () => act(exchange?.checked ? "submitSmallNotes" : "submit"));
       break;
     }
     case "processing":

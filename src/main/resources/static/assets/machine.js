@@ -18,7 +18,6 @@ const receiptLogo = "/assets/brand/eat-soil-bank-logo.svg";
 
 const audio = {
   context: null,
-  muted: false,
   volume: .5,
   unlock() {
     try {
@@ -27,7 +26,7 @@ const audio = {
     } catch { /* 音訊不可用時保留畫面提示 */ }
   },
   tone(kind) {
-    if (this.muted || !this.context || this.context.state !== "running") return;
+    if (!this.context || this.context.state !== "running") return;
     const osc = this.context.createOscillator();
     const gain = this.context.createGain();
     const now = this.context.currentTime;
@@ -51,7 +50,7 @@ const audio = {
   },
   stopSpeech() { window.speechSynthesis?.cancel(); },
   say(text) {
-    if (this.muted || !this.context || !window.speechSynthesis) return;
+    if (!this.context || !window.speechSynthesis) return;
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = "zh-TW";
     speech.voice = speechSynthesis.getVoices().find(item => item.lang === "zh-TW") ?? null;
@@ -62,19 +61,6 @@ const audio = {
 };
 document.addEventListener("pointerdown", () => audio.unlock(), {once:true});
 document.addEventListener("keydown", () => audio.unlock(), {once:true});
-const mute = document.querySelector("#mute");
-mute.onclick = () => {
-  audio.muted = !audio.muted;
-  mute.textContent = audio.muted ? "開啟聲音" : "靜音";
-  mute.setAttribute("aria-pressed", audio.muted);
-  if (audio.muted) audio.stopSpeech();
-};
-document.querySelector("#volume").oninput = event => {
-  audio.volume = Number(event.target.value);
-  if (!audio.volume) audio.stopSpeech();
-};
-document.querySelector("#execution-mode").textContent = executionMode;
-
 function isNearReader(x, y) {
   const box = reader.getBoundingClientRect();
   return x >= box.left - 12 && x <= box.right + 12 && y >= box.top - 15 && y <= box.bottom + 15;
@@ -88,12 +74,13 @@ for (const card of testCards) {
   card.onpointerdown = event => {
     if (hardwareView?.screen !== "insert" || hardwarePending || !event.isPrimary) return;
     selectedCard = card.dataset.card;
-    drag = {card, x:event.clientX, y:event.clientY};
+    drag = {card, start: cameraPoint(event.clientX, event.clientY)};
     card.setPointerCapture(event.pointerId);
   };
   card.onpointermove = event => {
     if (drag?.card !== card) return;
-    card.style.transform = `translate(${event.clientX - drag.x}px,${event.clientY - drag.y}px)`;
+    const point = cameraPoint(event.clientX, event.clientY);
+    card.style.transform = `translate(${point.x - drag.start.x}px,${point.y - drag.start.y}px)`;
     reader.classList.toggle("near", isNearReader(event.clientX, event.clientY));
   };
   card.onpointerup = event => {
@@ -176,6 +163,7 @@ for (const key of ["1","2","3","取消","4","5","6","清除","7","8","9","確認
 function updateHardware(view) {
   const previous = hardwareView?.screen;
   hardwareView = view;
+  updateCamera(view.screen);
   const {screen} = view;
   reader.disabled = screen !== "insert";
   reader.classList.toggle("returning", screen === "card");
