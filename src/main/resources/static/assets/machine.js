@@ -5,6 +5,8 @@ const testCards = [...wallet.querySelectorAll(".test-card")];
 let selectedCard = "soil";
 const notes = document.querySelector("#banknotes");
 const slip = document.querySelector("#printed-slip");
+const paperOutlet = document.querySelector(".paper-outlet");
+const paperCenter = document.querySelector(".paper-center");
 const physicalKeys = document.querySelector("#physical-keys");
 let hardwareView;
 let hardwarePending = false;
@@ -63,7 +65,10 @@ document.addEventListener("pointerdown", () => audio.unlock(), {once:true});
 document.addEventListener("keydown", () => audio.unlock(), {once:true});
 function isNearReader(x, y) {
   const box = reader.getBoundingClientRect();
-  return x >= box.left - 12 && x <= box.right + 12 && y >= box.top - 15 && y <= box.bottom + 15;
+  const marginX = box.width * .09;
+  const marginY = box.height * .35;
+  return x >= box.left - marginX && x <= box.right + marginX
+    && y >= box.top - marginY && y <= box.bottom + marginY;
 }
 function clearDrag() {
   if (drag) drag.card.style.transform = "";
@@ -74,14 +79,24 @@ for (const card of testCards) {
   card.onpointerdown = event => {
     if (hardwareView?.screen !== "insert" || hardwarePending || !event.isPrimary) return;
     selectedCard = card.dataset.card;
-    drag = {card, start: cameraPoint(event.clientX, event.clientY)};
+    const box = card.getBoundingClientRect();
+    drag = {card, start:cameraPoint(event.clientX,event.clientY), origin:cameraPoint(box.left,box.top), width:cameraPoint(box.right,box.top).x - cameraPoint(box.left,box.top).x};
     card.setPointerCapture(event.pointerId);
   };
   card.onpointermove = event => {
     if (drag?.card !== card) return;
     const point = cameraPoint(event.clientX, event.clientY);
-    card.style.transform = `translate(${point.x - drag.start.x}px,${point.y - drag.start.y}px)`;
-    reader.classList.toggle("near", isNearReader(event.clientX, event.clientY));
+    const near = isNearReader(event.clientX, event.clientY);
+    reader.classList.toggle("near", near);
+    if (near) {
+      const mask = bankCard.parentElement.getBoundingClientRect();
+      const lip = cameraPoint(mask.left,mask.top);
+      const right = cameraPoint(mask.right,mask.top);
+      const scale = (right.x - lip.x) / drag.width;
+      card.style.transform = `translate(${lip.x - drag.origin.x}px,${lip.y - drag.origin.y}px) scale(${scale})`;
+    } else {
+      card.style.transform = `translate(${point.x - drag.start.x}px,${point.y - drag.start.y}px)`;
+    }
   };
   card.onpointerup = event => {
     if (drag?.card !== card) return;
@@ -135,7 +150,18 @@ async function takeItem(action, item) {
   }
 }
 notes.onclick = () => takeItem("takeCash", notes);
-slip.onclick = () => takeItem("takeReceipt", slip);
+slip.onclick = () => {
+  if (hardwareView?.screen !== "printingReceipt" || hardwarePending) return;
+  if (slip.parentElement === paperOutlet) {
+    paperCenter.append(slip);
+    paperOutlet.hidden = true;
+    paperCenter.hidden = false;
+    slip.setAttribute("aria-label", "收起明細表");
+    slip.focus({preventScroll:true});
+  } else {
+    takeItem("takeReceipt", slip);
+  }
+};
 
 function keyFeedback(label) {
   const physical = [...physicalKeys.children].find(key => key.dataset.key === label);
@@ -143,18 +169,33 @@ function keyFeedback(label) {
     physical.classList.add("pressed");
     setTimeout(() => physical.classList.remove("pressed"), 90);
   }
-  audio.tone("key");
+}
+function physicalKeyTarget(key) {
+  return [...document.querySelectorAll(".terminal button[data-key]")]
+    .find(button => button.dataset.key === key && !button.disabled);
+}
+function updatePhysicalKeys() {
+  for (const control of physicalKeys.querySelectorAll("button")) {
+    const key = control.dataset.key;
+    control.disabled = !(physicalKeyTarget(key) || (key === "取消" && hardwareView?.screen === "insert"));
+  }
 }
 for (const key of ["1","2","3","取消","4","5","6","清除","7","8","9","確認","0"]) {
   const control = document.createElement("button");
   control.textContent = key;
   control.dataset.key = key;
+  control.disabled = true;
   control.onclick = () => {
-    if (key === "取消") { keyFeedback(key); act("cancel"); return; }
-    const target = [...document.querySelectorAll(".terminal [data-key]")].find(item => item.dataset.key === key);
+    if (busy) return;
+    const target = physicalKeyTarget(key);
     if (target) {
-      if (key === "確認") keyFeedback(key);
+      keyFeedback(key);
+      if (key === "確認" || key === "取消") audio.tone("key");
       target.click();
+    } else if (key === "取消" && hardwareView?.screen === "insert") {
+      keyFeedback(key);
+      audio.tone("key");
+      act("cancel");
     }
   };
   physicalKeys.append(control);
@@ -172,6 +213,12 @@ function updateHardware(view) {
   if (screen === "card" && previous !== screen) bankCard.querySelector("img").src = cardImages[view.cardId] ?? cardImages[selectedCard];
   notes.hidden = screen !== "cash";
   slip.hidden = screen !== "printingReceipt";
+  if (slip.hidden || previous !== screen) {
+    paperCenter.hidden = true;
+    paperOutlet.append(slip);
+    paperOutlet.hidden = slip.hidden;
+    slip.setAttribute("aria-label", "查看明細表");
+  }
   if (!notes.hidden && (previous !== screen || notes.dataset.amount !== String(view.amount))) {
     notes.dataset.amount = view.amount;
     const images = (view.cashBundle ?? []).flatMap(note => {
@@ -183,29 +230,24 @@ function updateHardware(view) {
         return image;
       });
     });
-    const total = document.createElement("small");
-    total.textContent = money(view.amount);
-    notes.replaceChildren(...images.slice(0,4), total);
+    const stack = document.createElement("span");
+    stack.className = "cash-stack";
+    for (const [index,image] of images.slice(0,4).entries()) {
+      image.style.setProperty("--note-layer", index);
+      stack.append(image);
+    }
+    notes.replaceChildren(stack);
   }
   if (!slip.hidden && previous !== screen) {
     const logo = document.createElement("img");
     logo.src = receiptLogo;
     logo.alt = "";
-    const fields = ["吃土銀行", "EAT SOIL BANK", "交易明細", "────────────", "交易類別：提款", money(view.amount)];
-    if (view.balance != null) fields.push("餘額：" + money(view.balance));
-    if (view.transactionTime) fields.push(formatTransactionDate(view.transactionTime));
-    if (view.atmId) fields.push("機號：" + view.atmId);
-    fields.push("────────────", "謝謝您的使用");
-    slip.replaceChildren(logo, ...fields.map(field => {
-      const row = document.createElement("span");
-      row.textContent = field;
-      return row;
-    }));
-  }
-  for (const key of physicalKeys.querySelectorAll("button")) {
-    key.disabled = key.dataset.key === "取消"
-      ? !["insert","pin","pinError","insufficient","menu","quick","amount","confirm"].includes(screen)
-      : !["pin","amount"].includes(screen);
+    const brand = document.createElement("span");
+    brand.className = "slip-brand";
+    brand.textContent = "吃土銀行";
+    const title = document.createElement("strong");
+    title.textContent = "提款明細";
+    slip.replaceChildren(logo,brand,title,createReceiptFields(view));
   }
   if (previous === screen) return;
   clearInterval(reminder);

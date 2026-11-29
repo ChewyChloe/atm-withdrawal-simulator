@@ -3,13 +3,58 @@
 const stage = document.querySelector("#stage"),
   dock = document.querySelector("#dock"),
   notice = document.querySelector("#notice");
+const startOverlay = document.querySelector("#start-overlay");
+const startNotice = document.querySelector("#start-notice");
 let current,
   busy = false,
   polling = false;
 const formatTransactionDate = value =>
-  value ? new Intl.DateTimeFormat("zh-TW", {timeZone:"Asia/Taipei"}).format(new Date(value)) : "—";
+  value ? new Intl.DateTimeFormat("zh-TW", {dateStyle:"short",timeStyle:"medium",hourCycle:"h23",timeZone:"Asia/Taipei"}).format(new Date(value)) : "—";
 const currency = "新土幣";
 const money = (n) => Number(n).toLocaleString("zh-TW") + " " + currency;
+const receiptFee = value => value == null ? "—" : money(value);
+function createReceiptFields(view, forScreen = false) {
+  const data = view.receiptDetails ?? {};
+  const detail = document.createElement("dl");
+  detail.className = "receipt-fields";
+  const fields = [
+    ["交易金額", view.amount == null ? null : money(view.amount)],
+    ["手續費", receiptFee(view.fee)],
+    ["交易類別", data.transactionType],
+    ["交易結果", data.result],
+    ["機台代號", data.terminalId],
+    ["設置地點", data.location],
+    ["提款機銀行代號", data.operatorBankCode],
+    ["發卡銀行代號", data.issuerBankCode],
+    ["帳號", data.maskedAccount],
+    ["可用餘額", data.availableBalance == null ? "未提供" : money(data.availableBalance)],
+    ["交易時間", formatTransactionDate(view.transactionTime)],
+    ["交易序號", data.reference],
+  ];
+  for (const [label,value] of fields) {
+    const row = document.createElement("div");
+    if (forScreen && label === "交易結果") row.className = "receipt-result";
+    if (forScreen && label === "交易金額") row.className = "receipt-total";
+    if (forScreen && label === "交易序號") row.classList.add("receipt-reference");
+    const labelElement = document.createElement("dt");
+    labelElement.textContent = label;
+    const valueElement = document.createElement("dd");
+    valueElement.textContent = value ?? "—";
+    if (forScreen && label === "交易金額" && view.amount != null) {
+      const number = document.createElement("span");
+      number.textContent = Number(view.amount).toLocaleString("zh-TW");
+      const unit = document.createElement("small");
+      unit.textContent = " " + currency;
+      valueElement.replaceChildren(number, unit);
+    }
+    row.append(labelElement,valueElement);
+    detail.append(row);
+  }
+  if (forScreen) {
+    detail.prepend(detail.querySelector(".receipt-result"), detail.querySelector(".receipt-total"));
+  }
+  return detail;
+}
 const buttonEnglish = new Map([
   ["開始使用", "Start"],
   ["取消 / 退卡", "Cancel / Eject card"],
@@ -26,6 +71,8 @@ const buttonEnglish = new Map([
   ["重新輸入金額", "Enter another amount"],
   ["繼續服務", "More services"],
   ["結束交易", "End transaction"],
+  ["要換百元鈔", "Use 100 notes"],
+  ["不用換鈔", "Keep denominations"],
   ["不列印也不顯示", "Skip receipt"],
   ["不列印，顯示於螢幕", "Display on screen"],
   ["列印明細表", "Print receipt"],
@@ -51,15 +98,19 @@ function button(label, action, css = "") {
   b.textContent = label;
   appendButtonEnglish(b, label);
   b.className = css;
+  if (label === "取消 / 退卡") b.dataset.key = "取消";
+  if (label === "確認提款") b.dataset.key = "確認";
   b.onclick = action;
   return b;
 }
+document.querySelector("#start-actions").append(button("開始使用", () => act("start")));
 let actionVersion = 0;
 async function act(action, amount, details = {}) {
   if (busy) return;
   busy = true;
   actionVersion++;
   notice.textContent = "";
+  startNotice.textContent = "";
   try {
     const view = await request("action", {
       action, ...details,
@@ -67,7 +118,8 @@ async function act(action, amount, details = {}) {
     });
     render(view);
   } catch (e) {
-    notice.textContent = e.message;
+    if (action === "start") startNotice.textContent = e.message;
+    else notice.textContent = e.message;
     if (current) render(current);
   } finally {
     busy = false;
@@ -90,7 +142,7 @@ function quick(container, amounts) {
     container.append(button(money(n), () => act("select", n)));
 }
 function entry(pin) {
-  stage.innerHTML = `<div class="split"><section><h1>${pin ? "請輸入 PIN 碼" : "請輸入提款金額"}</h1><p class="caption">${pin ? "請勿輸入真實金融卡密碼" : "金額單位：${currency}"}</p><input class="entry" aria-label="${pin ? "PIN 碼" : "提款金額"}" type="${pin ? "password" : "text"}" inputmode="numeric" autocomplete="off" maxlength="${pin ? 12 : 9}"></section><div class="keypad" aria-label="數字鍵盤"></div></div>`;
+  stage.innerHTML = `<div class="split"><section><h1>${pin ? "請輸入 PIN 碼" : "請輸入提款金額"}</h1><p class="caption">${pin ? "請勿輸入真實金融卡密碼" : `金額單位：${currency}`}</p><input class="entry" aria-label="${pin ? "PIN 碼" : "提款金額"}" type="${pin ? "password" : "text"}" inputmode="numeric" autocomplete="off" maxlength="${pin ? 12 : 9}"></section><div class="keypad" aria-label="數字鍵盤"></div></div>`;
   const input = stage.querySelector("input"),
     keys = stage.querySelector(".keypad");
   input.oninput = () => {
@@ -137,13 +189,13 @@ function entry(pin) {
   keys.querySelectorAll("button").forEach((key, index) => {
     key.dataset.key = ["1","2","3","4","5","6","7","8","9","清除","0","退格"][index];
     key.addEventListener("click", () => {
-      keyFeedback(key.dataset.key);
+      audio.tone("key");
       input.focus({preventScroll: true});
     });
   });
   input.onkeydown = (e) => {
-    if (e.key === "Enter") { e.preventDefault(); keyFeedback("確認"); submit(); }
-    else if (/^[0-9]$/.test(e.key)) keyFeedback(e.key);
+    if (e.key === "Enter") { e.preventDefault(); audio.tone("key"); submit(); }
+    else if (/^[0-9]$/.test(e.key)) audio.tone("key");
   };
   nav(!pin, pin ? "繼續" : "確認金額", submit);
   dock.lastElementChild.dataset.key = "確認";
@@ -153,6 +205,7 @@ function render(v) {
   const same = current && current.screen === v.screen;
   current = v;
   updateHardware(v);
+  startOverlay.hidden = v.screen !== "standby";
   if (same && ["processing", "card"].includes(v.screen)) {
     const timer = stage.querySelector("#timer");
     if (timer) timer.textContent = v.remainingSeconds;
@@ -160,15 +213,14 @@ function render(v) {
   }
   stage.innerHTML = "";
   dock.innerHTML = "";
-  dock.classList.remove("receipt-options");
+  stage.closest(".terminal").classList.toggle("terminal-receipt", v.screen === "receipt");
   switch (v.screen) {
     case "standby":
       shell(
         "歡迎使用吃土銀行 ATM",
-        "請按「開始使用」",
+        "",
         '<img class="card-icon" src="/assets/brand/eat-soil-bank-logo.svg" alt="模擬金融卡">',
       );
-      dock.append(button("開始使用", () => act("start")));
       break;
     case "insert":
       shell(
@@ -183,7 +235,8 @@ function render(v) {
     case "menu": {
       stage.innerHTML =
         '<div class="menu"><section class="quick-column" data-purpose="quick-withdraw-column"><h2>快速提款</h2></section><section class="services" data-purpose="services-matrix"><h1>選擇服務</h1><div class="service-grid"></div></section></div>';
-      quick(stage.querySelector(".quick-column"), v.quickAmounts);
+      const presets = stage.querySelector(".quick-column");
+      quick(presets, v.quickAmounts);
       const grid = stage.querySelector(".service-grid");
       [
         "提款",
@@ -231,25 +284,38 @@ function render(v) {
       r.className = "receipt";
       r.innerHTML = `<span>提款金額</span><strong>${money(v.amount)}</strong>`;
       c.append(r);
-      let exchange;
-      if (v.canExchangeThousand) {
-        const option = document.createElement("label");
-        option.className = "exchange-option";
-        exchange = document.createElement("input");
-        exchange.type = "checkbox";
-        option.append(exchange, "將 1,000 新土幣換成 10 張百元鈔");
-        c.append(option);
-      }
-      nav(true, "確認提款", () => act(exchange?.checked ? "submitSmallNotes" : "submit"));
+      nav(true, "確認提款", () => {
+        if (!v.canExchangeThousand) {
+          act("submit");
+          return;
+        }
+        if (stage.querySelector(".exchange-dialog")) return;
+        const dialog = document.createElement("section");
+        dialog.className = "exchange-dialog";
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-labelledby", "exchange-title");
+        const panel = document.createElement("div");
+        panel.className = "exchange-panel";
+        panel.innerHTML = '<h2 id="exchange-title">是否將 1,000 新土幣<br>換成 10 張百元鈔？</h2>';
+        const choices = document.createElement("div");
+        choices.className = "exchange-actions";
+        choices.append(
+          button("不用換鈔", () => act("submit"), "back"),
+          button("要換百元鈔", () => act("submitSmallNotes"))
+        );
+        panel.append(choices);
+        dialog.append(panel);
+        stage.append(dialog);
+        choices.firstElementChild.focus({preventScroll:true});
+      });
       break;
     }
     case "processing":
       shell(
         "交易處理中",
-        "",
+        "請稍候",
         '<div class="spinner" role="img" aria-label="處理中"></div>',
       );
-      dock.textContent = "請稍候，避免重複操作";
       break;
     case "cash":
       shell(
@@ -301,41 +367,38 @@ function render(v) {
       shell("餘額不足", "請重新輸入提款金額");
       nav(false, "重新輸入金額", () => act("retryAmount"));
       break;
-    case "receiptPrompt":
-      shell("交易成功", "請選擇明細表處理方式");
-      dock.classList.add("receipt-options");
-      dock.append(
+    case "receiptPrompt": {
+      const prompt = shell("是否需要明細", "");
+      const choices = document.createElement("div");
+      choices.className = "receipt-choices";
+      choices.append(
         button("不列印也不顯示", () => act("services"), "back"),
         button("不列印，顯示於螢幕", () => act("receipt")),
         button("列印明細表", () => act("printReceipt")),
       );
+      prompt.append(choices);
       break;
+    }
     case "printingReceipt":
-      shell("請取走明細表", "");
+      shell("請取走明細表", "點選出單口的明細表即可查看");
       break;
     case "services":
-      shell("是否需要其他服務", "");
+      shell("是否需要其他服務", "若要結束交易，請取回金融卡");
       dock.append(
         button("繼續服務", () => act("more")),
         button("結束交易", () => act("done")));
       break;
     case "receipt": {
       stage.innerHTML = `<article class="receipt-panel">
-        <header class="receipt-head"><div class="screen-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt="">吃土銀行 · EAT SOIL BANK</div><h1>交易明細</h1><p>交易成功</p></header>
-        <dl class="receipt-summary">
-          <div><dt>交易類別</dt><dd>提款</dd></div>
-          <div><dt>交易金額</dt><dd class="receipt-amount">${money(v.amount)}</dd></div>
-          <div><dt>交易日期</dt><dd>${formatTransactionDate(v.transactionTime)}</dd></div>
-        </dl>
-        <dl class="receipt-private">
-          <div><dt>交易帳號</dt><dd aria-label="帳號已隱藏">•••• ••••</dd></div>
-          <div><dt>可用餘額</dt><dd aria-label="餘額已隱藏">•••• ••••</dd></div>
-        </dl>
+        <header class="receipt-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt="">吃土銀行</header>
+        <h1 class="receipt-title">交易明細</h1>
       </article>`;
+      stage.querySelector(".receipt-panel").append(createReceiptFields(v, true));
       dock.append(button("繼續", () => act("services")));
       break;
     }
   }
+  updatePhysicalKeys();
 }
 async function poll() {
   if (busy || polling) return;

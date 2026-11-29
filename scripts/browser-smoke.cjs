@@ -42,12 +42,10 @@ const fs = require("node:fs");
   await page.getByLabel("提款金額").fill("2500");
   await page.getByRole("button", { name: "確認金額" }).click();
   await page.getByRole("button", { name: "確認提款" }).click();
-  await page.getByRole("heading", { name: "請領取現金" }).waitFor();
-  await page.locator("#banknotes").click();
-  await page.getByRole("heading", { name: "交易成功" }).waitFor();
+  await page.getByRole("button", { name: "不用換鈔 Keep denominations", exact: true }).click();
+  await page.getByRole("heading", { name: "是否需要明細" }).waitFor();
+  assert(await page.locator("#banknotes").isHidden());
   await page.getByRole("button", { name: /不列印，顯示於螢幕.*Display on screen/ }).click();
-  await page.getByRole("heading", { name: "交易明細" }).waitFor();
-  await page.getByRole("button", { name: "繼續 Continue", exact: true }).click();
   await page.getByRole("button", { name: "結束交易" }).click();
   await page.getByRole("heading", { name: "請取回卡片" }).waitFor();
   let count = Number(await page.locator("#timer").innerText());
@@ -57,6 +55,10 @@ const fs = require("node:fs");
   await page.locator("#timer").waitFor();
   assert.ok(Number(await page.locator("#timer").innerText()) < count);
   await page.locator("#bank-card").click();
+  await page.getByRole("heading", { name: "請領取現金" }).waitFor();
+  await page.locator("#banknotes").click();
+  await page.getByRole("heading", { name: "交易明細" }).waitFor();
+  await page.getByRole("button", { name: "繼續 Continue", exact: true }).click();
   await page.getByRole("heading", { name: "歡迎使用吃土銀行 ATM" }).waitFor();
   const screens = [
     "standby",

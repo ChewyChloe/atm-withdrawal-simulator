@@ -25,8 +25,20 @@ class MockScreenSessionTest {
         try(var pool=Executors.newFixedThreadPool(4)) {
             for(int i=0;i<20;i++)pool.submit(()->mock.action("submit",null));
         }
-        clock.now=1300;assertEquals("cash",mock.view().screen());
-        mock.action("takeCash",null);mock.action("services",null);mock.action("done",null);mock.action("takeCard",null);mock.action("finish",null);
+        clock.now=1300;assertEquals("receiptPrompt",mock.view().screen());
+        var dispensed = mock.action("services", null);
+        assertEquals("cash", dispensed.screen());
+        assertEquals(1000L, dispensed.amount());
+        assertEquals("cash", mock.action("more", null).screen());
+        assertEquals("cash", mock.action("done", null).screen());
+        assertEquals("services", mock.action("takeCash", null).screen());
+        assertEquals("services", mock.action("takeCash", null).screen());
+        var waitingForCard = mock.action("done", null);
+        assertEquals("card", waitingForCard.screen());
+        assertTrue(waitingForCard.cashBundle().isEmpty());
+        assertEquals("card", mock.action("takeCash", null).screen());
+        assertEquals("complete", mock.action("takeCard", null).screen());
+        mock.action("finish",null);
         assertEquals("standby",mock.view().screen());assertNull(mock.view().amount());
     }
     @Test void scenariosAreOnlyMockResultsAndBalanceNeverChanges() {
@@ -54,6 +66,44 @@ class MockScreenSessionTest {
 
         clock.now += MockSettings.DEVICE_MILLIS;
         assertEquals("card", mock.view().screen());
+    }
+
+    @Test void paperReceiptWaitsForCashAndBlocksMoreServicesUntilCollected() {
+        var clock = new TestClock();
+        var mock = new MockScreenSession(clock);
+        mock.action("start", null);
+        mock.action("insert", null, "ridge", null);
+        mock.action("submitPin", null, null, "1234");
+        mock.action("select", 1000L);
+        mock.action("submit", null);
+
+        clock.now = MockSettings.PROCESS_MILLIS;
+        assertEquals("receiptPrompt", mock.view().screen());
+        assertEquals("cash", mock.action("printReceipt", null).screen());
+        assertEquals("cash", mock.action("more", null).screen());
+        assertEquals(1000L, mock.action("select", 2000L).amount());
+        assertEquals("cash", mock.action("takeReceipt", null).screen());
+        assertEquals("cash", mock.action("takeCard", null).screen());
+
+        clock.now += 1000;
+        var receipt = mock.action("takeCash", null);
+        assertEquals("printingReceipt", receipt.screen());
+        assertEquals(5L, receipt.fee());
+        assertEquals(clock.instant(), receipt.transactionTime());
+        assertEquals("DEMO-02", receipt.receiptDetails().issuerBankCode());
+        assertEquals("0000****2027", receipt.receiptDetails().maskedAccount());
+        assertNotNull(receipt.receiptDetails().reference());
+        assertNull(receipt.receiptDetails().availableBalance());
+        assertEquals("printingReceipt", mock.action("more", null).screen());
+        var services = mock.action("takeReceipt", null);
+        assertEquals("services", services.screen());
+        assertEquals("ridge", services.cardId());
+        assertNull(services.amount());
+        assertNull(services.transactionTime());
+        assertNull(services.receiptDetails());
+        assertFalse(services.withdrawalReady());
+        assertEquals("menu", mock.action("more", null).screen());
+        assertEquals(2000L, mock.action("select", 2000L).amount());
     }
 
     @Test void invalidInputsAndIndependentSessions() {

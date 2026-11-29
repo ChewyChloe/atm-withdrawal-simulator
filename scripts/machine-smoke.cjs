@@ -46,7 +46,7 @@ const { chromium } = require("playwright");
       const near = await bounds();
       const zoom = await scale();
       assert(zoom >= 1.38 && zoom <= 1.7, `interaction zoom: ${zoom}`);
-      for (const selector of [".bezel","#reader","#wallet","#physical-keys",".cash-mask",".paper-mask",".return-mask"]) await inside(selector);
+      for (const selector of [".bezel","#reader","#wallet","#physical-keys",".cash-mask",".return-mask"]) await inside(selector);
       await capture("interaction");
       const card = page.locator(".test-card[data-card=ridge]");
       const cardBox = await card.boundingBox();
@@ -56,7 +56,12 @@ const { chromium } = require("playwright");
         await page.mouse.down();
         await page.mouse.move(x,y,{steps:12});
         const moved = await card.boundingBox();
-        assert(Math.abs(moved.x + moved.width/2 - x) < 2 && Math.abs(moved.y + moved.height/2 - y) < 2, "drag stays under pointer");
+        if (await page.locator("#reader.near").count()) {
+          const lip = await page.locator(".return-mask").boundingBox();
+          assert(Math.abs(moved.x-lip.x)<1 && Math.abs(moved.y-lip.y)<1 && Math.abs(moved.width-lip.width)<1);
+        } else {
+          assert(Math.abs(moved.x + moved.width/2 - x) < 2 && Math.abs(moved.y + moved.height/2 - y) < 2);
+        }
         await page.mouse.up();
       };
       await drag(25,25);
@@ -83,39 +88,39 @@ const { chromium } = require("playwright");
       } else {
         await click("1,000 新土幣");
       }
-      if (width === 1366) await page.getByRole("checkbox",{name:/百元鈔/}).check();
       await click("確認提款 Confirm withdrawal");
+      await click(width === 1366 ? "要換百元鈔 Use 100 notes" : "不用換鈔 Keep denominations");
+      await heading("是否需要明細");
+      assert(await page.locator("#banknotes").isHidden());
+      await click(width===1366 ? "列印明細表 Print receipt" : width===1440 ? "不列印，顯示於螢幕 Display on screen" : "不列印也不顯示 Skip receipt");
+      assert(await page.locator("#printed-slip").isHidden());
       await heading("請領取現金");
       await page.locator("#banknotes").evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
       await inside("#banknotes");
       await capture("cash");
       await page.waitForTimeout(4700);
       await heading("請領取現金");
-      assert.match(await page.locator("#banknotes").innerText(), /1,000 新土幣/);
+      assert.equal((await page.locator("#banknotes").innerText()).trim(),"");
       if (width === 1366) assert.equal(await page.locator("#banknotes img").count(),3);
       await page.locator("#banknotes").click();
-      await heading("交易成功");
       if (width === 1366) {
-        await click("列印明細表 Print receipt");
         await heading("請取走明細表");
         await page.waitForTimeout(4700);
-        await heading("請取走明細表");
         await inside("#printed-slip");
         await capture("print");
-        await page.locator("#printed-slip").click();
+        await click("查看明細表");
+        await click("收起明細表");
       } else if (width === 1440) {
-        await click("不列印，顯示於螢幕 Display on screen");
         await heading("交易明細");
         await click("繼續 Continue");
-      } else {
-        await click("不列印也不顯示 Skip receipt");
       }
       await heading("是否需要其他服務");
       if (width === 1920) {
         await click("繼續服務 More services");
         await heading("選擇服務");
         assert.deepEqual(await bounds(), near);
-        await page.getByRole("button",{name:/取消 \/ 退卡/}).click();
+        assert(await page.getByRole("button",{name:/提款.*Withdrawal/}).isEnabled());
+        await click("取消 / 退卡 Cancel / Eject card");
       } else {
         await click("結束交易 End transaction");
       }
@@ -127,6 +132,7 @@ const { chromium } = require("playwright");
       await inside("#bank-card");
       assert.deepEqual(await bounds(),near);
       await capture("card");
+      assert(await page.locator("#banknotes").isHidden());
       await returned.click();
       await heading("操作已結束");
       assert.deepEqual(await bounds(), near);

@@ -33,18 +33,15 @@ body { display:block; overflow:hidden; padding:0; background:#d5be9d url('/asset
 .machine .balance strong { font-size:1.7cqw; }
 .machine .amounts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7cqw; margin-top:1cqw; }
 .machine .amounts button { min-height:5cqw; font-size:2.65cqw; }
-.machine .receipt,.machine .receipt-summary,.machine .receipt-private { font-size:2.2cqw; padding:.9cqw; gap:1cqw; }
-.machine .receipt-head { padding:.8cqw 1.1cqw; }
-.machine .receipt-panel dt,.machine .receipt-panel dd { font-size:2cqw; margin:.25cqw 0 0; }
-.machine .receipt-summary { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.machine .receipt-private div { grid-template-columns:40% 1fr; }
+.machine .receipt { font-size:2.2cqw; padding:.9cqw; gap:1cqw; }
 .machine .pill { font-size:2.6cqw; padding:.6cqw 1cqw; }
 .machine .pill strong { min-width:3cqw; min-height:3cqw; }
 .machine .withdrawal-amount { font-size:5.7cqw; }
 .machine .spinner { width:8cqw;height:8cqw;border-width:1cqw; }
 .machine #notice { font-size:2cqw; padding:0 1cqw; }
-.machine #dock.receipt-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.machine #reader { position:absolute; left:74.1%; top:54%; width:17.2%; height:10.5%; background:transparent; }
+/* Coordinates of the green opening on the 812 × 1188 hardware plane. */
+.machine { --slot-left:75.74%; --slot-width:12.07%; --slot-top:54.29%; --slot-lip:56.57%; }
+.machine #reader { position:absolute; left:var(--slot-left); top:var(--slot-top); width:var(--slot-width); height:calc(var(--slot-lip) - var(--slot-top)); background:transparent; padding:0; }
 #reader.near { outline:2px solid #daffb8; }
 #reader.returning { animation:reader-lamp 1s infinite; }
 @keyframes reader-lamp { 50% { box-shadow:inset 0 0 10px #c9f2b5; } }
@@ -52,22 +49,21 @@ body { display:block; overflow:hidden; padding:0; background:#d5be9d url('/asset
 .wallet[hidden], .output[hidden] { display:none; }
 button.test-card,.output.return-card { background:transparent; padding:0; touch-action:none; }
 .test-card img,.return-card img { display:block; width:100%; pointer-events:none; }
-.test-card { filter:drop-shadow(1px 3px 3px #0005); }
+.test-card { filter:drop-shadow(1px 3px 3px #0005); transform-origin:top left; }
 .test-card.feeding { visibility:hidden; }
 .output-mask { position:absolute; overflow:hidden; pointer-events:none; z-index:4; }
-.return-mask { left:74.6%; top:55.1%; width:15.5%; height:12%; }
+.return-mask { left:var(--slot-left); top:var(--slot-lip); width:var(--slot-width); height:7%; }
 .cash-mask { left:31%; top:89.7%; width:43%; height:10.1%; }
-.paper-mask { left:74.5%; top:33.4%; width:16.3%; height:14.8%; }
 .machine button.output { width:100%; pointer-events:auto; animation:emit .48s ease-out both; }
 .machine button.return-card { padding:0; }
 .machine button.return-card.feeding { animation:feed .32s ease-in both; }
 @keyframes emit { from { transform:translateY(-100%); } }
 @keyframes feed { to { transform:translateY(-100%); } }
 .machine .notes { display:grid; gap:0; background:transparent; padding:0; }
-.notes img { width:86%; max-height:8cqw; object-fit:contain; margin:auto; filter:drop-shadow(0 2px 1px #171411); }
-.notes img+img { margin-top:-3cqw; }
+.cash-stack { display:grid; height:10cqw; }
+.cash-stack img { grid-area:1 / 1; width:86%; height:8cqw; object-fit:contain; margin:0 auto; transform:translateY(calc(var(--note-layer) * .55cqw)); filter:drop-shadow(0 2px 1px #171411); }
 .notes small { background:#49382c; color:#fff; font-size:1.9cqw; }
-.machine .slip { background:#f9f1df; color:#49382c; font:1.26cqw/1.2 monospace; padding:.5cqw .3cqw 1cqw; white-space:pre-line; clip-path:polygon(0 0,100% 0,100% 100%,90% 96%,80% 100%,70% 96%,60% 100%,50% 96%,40% 100%,30% 96%,20% 100%,10% 96%,0 100%); }
+.slip { background:#f9f1df; color:#49382c; font:1.26cqw/1.2 monospace; padding:.5cqw .3cqw 1cqw; white-space:pre-line; clip-path:polygon(0 0,100% 0,100% 100%,90% 96%,80% 100%,70% 96%,60% 100%,50% 96%,40% 100%,30% 96%,20% 100%,10% 96%,0 100%); }
 .slip img { width:3.5cqw; vertical-align:middle; }
 .slip span { display:block; }
 .physical-keys { position:absolute; left:31%; top:69.6%; width:33%; height:7.9%; display:grid; grid-template-columns:repeat(3,1fr) 1.6fr; grid-template-rows:repeat(4,1fr); column-gap:.35cqw; row-gap:.12cqw; }
@@ -79,8 +75,6 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 @media(max-width:760px) { .bank-sign { top:2%; left:2%; } .machine { margin-top:42px; } .wallet { width:24%; } }
 @media(prefers-reduced-motion:reduce) { .machine * { animation-duration:.01ms!important; } }
 .machine .output[hidden] { display:none; }
-.machine .receipt-head img { width:4cqw; vertical-align:middle; margin-right:.75cqw; }
-.machine .receipt-head .screen-brand { font-size:2cqw; font-weight:700; margin-bottom:.6cqw; }
 /* Independent footprints for the numeric and function keys in the base photograph. */
 .physical-keys { left:30.65%; top:69.6%; width:34.9%; height:7.9%; grid-template-columns:repeat(3,1fr) .27fr 1.39fr; }
 .physical-keys button[data-key="取消"] { grid-area:1/5; }
@@ -112,9 +106,7 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 .machine .split h1 { font-size:3.4cqw; }
 .machine #notice:not(:empty) { padding-block:.25cqw; }
 .machine .caption { color:#665444; }
-.machine .receipt-summary,.machine .keypad button.utility { background:#eee3d3; }
-.machine .receipt-panel dt { color:#665444; }
-.machine .receipt-head img { filter:brightness(0) invert(.93); }
+.machine .keypad button.utility { background:#eee3d3; }
 
 /* Camera composition. Controls and artwork share the world transform. */
 .camera-viewport { position:fixed; inset:0; overflow:clip; }
@@ -137,7 +129,7 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 .wallet { left:92%; top:51%; width:24%; }
 .wallet[hidden] { display:grid; visibility:hidden; }
 button.test-card { filter:drop-shadow(3px 7px 4px #271b12a0); cursor:grab; }
-button.test-card:active { cursor:grabbing; }
+button.test-card:active { cursor:grabbing; transform:none; }
 
 .machine .physical-keys button,
 .machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]) {
@@ -187,5 +179,198 @@ button.test-card:active { cursor:grabbing; }
 }
 .machine .quick-column button { font-size:1.85cqw; white-space:nowrap; }
 
-.exchange-option { display:flex; gap:.6cqw; align-items:center; font-size:2.4cqw; cursor:pointer; }
-.exchange-option input { accent-color:var(--blue); }
+
+
+.paper-center .slip { color:#49382c; font:1.20cqw/1.28 system-ui,sans-serif; padding:.6cqw .55cqw 1cqw; }
+.slip-brand { font-weight:700; }
+.slip strong { display:block; margin-top:.15cqw; }
+.slip dl { display:grid; grid-template-columns:auto 1fr; gap:.2cqw .22cqw; text-align:left; margin:.45cqw 0 0; padding-top:.35cqw; border-top:1px dashed #785a4270; }
+.slip dd { margin:0; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+
+.start-overlay { position:fixed; inset:0; z-index:20; display:grid; place-items:center; padding:16px; background:#291d1640; }
+.start-overlay[hidden] { display:none; }
+.start-panel { width:min(100%, 370px); padding:clamp(21px,4vh,34px); background:#f5f0e8; color:#49382c; text-align:center; border:1px solid #967a60; border-radius:12px; box-shadow:0 16px 45px #291d1659; }
+.start-panel img { width:56px; height:56px; display:block; margin:0 auto 10px; }
+.start-panel h2 { font-size:clamp(20px,3.5vw,26px); margin:0 0 20px; }
+.start-panel button { min-height:52px; padding:8px 20px; width:100%; font-size:18px; }
+.start-panel .button-en { display:block; font-size:12px; margin-top:2px; }
+.start-panel #start-notice { color:#95382f; font-size:14px; margin:10px 0 0; }
+.start-panel #start-notice:empty { display:none; }
+
+
+.machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]):enabled:is(:active,.pressed) {
+  transform:translateY(.35cqw);
+  filter:brightness(.76);
+}
+@media(prefers-reduced-motion:reduce) {
+  .machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]):enabled:is(:active,.pressed) { transform:none; }
+}
+
+
+/* Keep wall branding clear of the machine and use compact, stable input headers. */
+/* The photographed wall starts at 8.6% of the source image width.
+   The background layer is 115% of the viewport height and uses centered cover. */
+.camera-world {
+  --machine-width:min(calc(100dvh * 812 / 1188), 69vw);
+  --wall-image-width:max(100vw, calc(115dvh * 1672 / 941));
+}
+.camera-world .machine { width:var(--machine-width); }
+.camera-world .bank-sign {
+  container-type:inline-size;
+  left:max(16px, calc(50vw - var(--wall-image-width) * .414 + 18px));
+  right:calc((100vw + var(--machine-width)) / 2 + 20px);
+  top:22%;
+  justify-content:center;
+  gap:clamp(6px, .65vw, 14px);
+  white-space:nowrap;
+}
+.camera-world .bank-sign img { width:clamp(16px, 21cqw, 55px); }
+.camera-world .bank-sign > div { font-size:clamp(9px, 12cqw, 34px); }
+@media(max-width:760px) { .camera-world .bank-sign { display:none; } }
+.machine .split { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.machine .split h1 { font-size:3.05cqw; white-space:nowrap; }
+.machine .split .caption { font-size:2.05cqw; }
+.machine .entry { display:block; width:100%; min-width:0; }
+.machine .entry:focus-visible { outline:2px solid #976a24; outline-offset:1px; }
+.machine .service-grid button > span:not(.number) { font-size:1.72cqw; white-space:nowrap; }
+.machine .service-grid button small { line-height:1.14; }
+.machine .terminal { position:relative; }
+.machine .exchange-dialog { position:absolute; z-index:5; inset:0; display:grid; place-items:center; padding:1.8cqw; background:#291d1655; text-align:center; }
+.exchange-panel { width:100%; padding:2.1cqw 1.4cqw; background:#f5f0e8; border:1px solid #bda38a; border-radius:1cqw; box-shadow:0 3px 14px #291d1640; }
+.machine .exchange-dialog h2 { margin-bottom:1.5cqw; font-size:3.25cqw; line-height:1.4; }
+.exchange-actions { display:grid; grid-template-columns:1fr 1fr; gap:1cqw; width:100%; }
+.machine .exchange-actions button { min-height:6cqw; }
+.paper-center { position:fixed; inset:0; display:grid; place-items:center; background:#291d1655; z-index:15; }
+.paper-center[hidden] { display:none; }
+.paper-center .slip { color:#49382c; background:#f9f1df; width:min(280px,calc(100vw - 32px)); padding:18px 20px 24px; font:16px/1.4 system-ui,sans-serif; }
+.paper-center .slip img { width:32px; }
+.paper-center .slip dl { gap:6px 12px; padding-top:8px; margin:10px 0 0; }
+
+/* Extend the photographed cabinet without moving the hardware coordinate plane. */
+.camera-world .machine { background:none; isolation:isolate; }
+.camera-world .machine::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 0 auto;
+  aspect-ratio:812 / 1440;
+  background:url('/assets/machine/atm-body.webp') top center / 100% 100% no-repeat;
+  pointer-events:none;
+}
+
+
+.machine .split .keypad { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.machine .keypad button { min-width:0; }
+.machine .keypad .utility .button-en { font-size:1.22cqw; }
+.receipt-choices { display:grid; width:min(100%,39cqw); gap:.9cqw; }
+.machine .receipt-choices button { min-height:5.75cqw; padding:.85cqw 1cqw; }
+.machine .receipt-choices button.back { background:#63564a; }
+.paper-outlet { left:74.5%; top:35.1%; width:16.3%; height:14.8%; }
+.paper-outlet[hidden] { display:none; }
+.machine .paper-outlet .slip { padding:.55cqw .45cqw .85cqw; font:1.2cqw/1.2 system-ui,sans-serif; }
+.paper-outlet .slip img { width:2.7cqw; }
+.paper-center .slip::after { content:"點一下收起"; display:block; margin-top:12px; color:#665444; font-size:13px; }
+
+
+.bezel:has(.terminal-receipt) { container-type:size; }
+.machine .terminal-receipt { background:#F5F0E8; }
+.machine .terminal-receipt .stage { padding:0 5cqw; overflow:visible; }
+.machine .receipt-panel {
+  width:100%;
+  margin:0;
+  padding-top:3.3cqh;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  overflow:visible;
+  font-variant-numeric:tabular-nums;
+}
+.receipt-brand {
+  display:flex;
+  align-items:center;
+  gap:1.8cqw;
+  font-size:3.3cqw;
+  font-weight:600;
+}
+.receipt-brand img { width:5cqw; height:5cqw; }
+.machine .stage .receipt-title {
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.machine .receipt-panel .receipt-fields {
+  display:flex;
+  flex-direction:column;
+  margin:0;
+}
+.machine .receipt-panel .receipt-fields div {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:baseline;
+  gap:2cqw;
+  padding:0;
+  min-height:4.85cqh;
+  border:0;
+}
+.machine .receipt-panel .receipt-fields dt,
+.machine .receipt-panel .receipt-fields dd {
+  margin:0;
+  font-size:3.25cqw;
+  line-height:1.26;
+}
+.machine .receipt-panel .receipt-fields dt { color:#746353; }
+.machine .receipt-panel .receipt-fields dd {
+  text-align:right;
+  color:#49382c;
+  font-weight:500;
+  overflow-wrap:anywhere;
+}
+.machine .receipt-panel .receipt-fields .receipt-result,
+.machine .receipt-panel .receipt-fields .receipt-total {
+  display:block;
+  min-height:0;
+  text-align:center;
+}
+.machine .receipt-fields :is(.receipt-result,.receipt-total) :is(dt,dd) { text-align:center; }
+.machine .receipt-panel .receipt-fields .receipt-result { padding:1.1cqh 0 .65cqh; }
+.machine .receipt-panel .receipt-fields .receipt-result dd { color:#41674f; font-weight:600; font-size:3.5cqw; }
+.machine .receipt-panel .receipt-fields .receipt-result dt {
+  position:absolute;
+  height:1px;
+  width:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+.machine .receipt-panel .receipt-fields .receipt-total {
+  padding-bottom:1.9cqh;
+  margin-bottom:2cqh;
+  border-bottom:1px solid #d5c8b8;
+}
+.machine .receipt-panel .receipt-fields .receipt-total dd { font-size:7cqw; line-height:1.08; font-weight:650; }
+.machine .receipt-total small { font-size:3cqw; font-weight:500; }
+.machine .receipt-fields .receipt-reference dd { font-size:2.7cqw; overflow-wrap:anywhere; }
+.machine .terminal-receipt #dock {
+  justify-content:flex-end;
+  padding:2cqh 5cqw 3cqh;
+  background:transparent;
+}
+.machine .terminal-receipt #dock button { flex:0 0 auto; min-width:28cqw; min-height:10cqh; font-size:4cqw; }
+.machine .terminal-receipt #dock .button-en { font-size:2.7cqw; margin-top:.3cqh; }
+.slip .receipt-fields { display:block; }
+.slip .receipt-fields div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);
+  gap:.35em;
+  align-items:baseline;
+}
+.slip .receipt-fields dt { text-align:left; }
+.slip .receipt-fields dd { overflow-wrap:anywhere; white-space:normal; }
+.paper-outlet .receipt-fields div:nth-child(n+3) { display:none; }
+.paper-center .slip { width:min(360px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; font-size:14px; }
+.paper-center .slip .receipt-fields div { padding:3px 0; }

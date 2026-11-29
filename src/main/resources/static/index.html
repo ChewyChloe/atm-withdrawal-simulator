@@ -27,7 +27,9 @@
       <button id="reader" aria-label="插卡口" disabled></button>
       <div class="output-mask return-mask"><button id="bank-card" class="output return-card" aria-label="取回金融卡" hidden><img alt=""></button></div>
       <div class="output-mask cash-mask"><button id="banknotes" class="output notes" aria-label="領取現金" hidden></button></div>
-      <div class="output-mask paper-mask"><button id="printed-slip" class="output slip" aria-label="領取明細表" hidden></button></div>
+      <div class="output-mask paper-outlet" hidden>
+        <button id="printed-slip" class="output slip" aria-label="查看明細表" hidden></button>
+      </div>
       <div id="physical-keys" class="physical-keys" aria-label="實體鍵盤"></div>
       <div id="wallet" class="wallet" aria-label="測試金融卡">
         <button class="test-card" data-card="soil" aria-label="吃土銀行金融卡 2026"><img src="/assets/cards/eat-soil-bank.webp" alt="" draggable="false"></button>
@@ -35,5 +37,14 @@
       </div>
     </main>
     </div></div>
+    <div class="paper-center" hidden></div>
+    <div id="start-overlay" class="start-overlay" hidden>
+      <section class="start-panel" role="dialog" aria-labelledby="start-title">
+        <img src="/assets/brand/eat-soil-bank-logo.svg" alt="">
+        <h2 id="start-title">是否開始使用 ATM？</h2>
+        <div id="start-actions"></div>
+        <p id="start-notice" role="alert"></p>
+      </section>
+    </div>
   </body>
 </html>

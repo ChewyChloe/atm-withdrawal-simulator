@@ -443,22 +443,6 @@ footer .back {
 
 
 .withdrawal-amount { color: var(--blue); font-size: clamp(34px, 7vw, 64px); font-variant-numeric: tabular-nums; }
-.receipt-panel { width: min(100%, 880px); margin: auto; background: white; border: 1px solid #cbd9eb; border-radius: 14px; overflow: hidden; }
-.receipt-head { padding: 20px clamp(18px, 5vw, 36px); background: var(--blue); color: white; }
-.receipt-head h1, .receipt-head p { margin: 0; }
-.receipt-head p { margin-top: 6px; }
-.receipt-summary, .receipt-private { margin: 0; padding: 22px clamp(18px, 5vw, 36px); display: grid; gap: 20px; }
-.receipt-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); background: #eef4fc; }
-.receipt-panel dt { color: #435771; font-size: 17px; }
-.receipt-panel dd { margin: 8px 0 0; font-size: clamp(20px, 3vw, 30px); font-weight: 700; overflow-wrap: anywhere; }
-.receipt-amount { color: var(--blue); }
-.receipt-private div { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 12px; }
-.receipt-private dd { margin: 0; }
-@media (max-width: 520px) {
-  .receipt-summary { grid-template-columns: 1fr; gap: 14px; }
-  .receipt-private div { grid-template-columns: 1fr 1fr; }
-}
-
 #dock.receipt-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 680px) { #dock.receipt-options { grid-template-columns: 1fr; } }
 

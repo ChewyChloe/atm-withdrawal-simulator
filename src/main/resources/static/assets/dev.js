@@ -7,7 +7,7 @@ const screens = {
   locked: "PIN 碼錯誤達三次",
   insufficient: "餘額不足",
   services: "是否需要其他服務",
-  receiptPrompt: "交易成功與明細選擇",
+  receiptPrompt: "明細選擇",
   printingReceipt: "請取走明細表",
   receipt: "交易明細",
   menu: "主服務選單",
