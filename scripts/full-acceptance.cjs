@@ -126,7 +126,7 @@ async function run(browser, mode, width, height, suite, workflow) {
   async function custom(){await click(/提款.*Withdrawal/);await click("其他金額 Other amount");}
   async function choose(amount){await input("提款金額").fill(String(amount));await click("確認金額 Confirm amount");}
   async function cancel(){await key("取消").click();await heading("交易已取消");}
-  async function takeCard(){await heading("請取回卡片");await page.locator("#bank-card").click();await heading("操作已結束");}
+  async function takeCard(){await heading("請取回您的金融卡");await page.locator("#bank-card").click();await heading("操作已結束");}
   async function idle(){await heading("歡迎使用吃土銀行 ATM");await stable();}
   const animation = async (selector,label) => {
     const device=page.locator(selector);
@@ -208,13 +208,13 @@ async function transaction(t, width) {
   await s(t,"F15","點隱藏餘額","餘額重新遮蔽",async()=>{await click(/隱藏餘額/);await page.getByRole("button",{name:/顯示餘額/}).waitFor();assert.match(await page.locator(".balance").innerText(),/\*{4}/);});
   await s(t,"F16","選擇提款","進入快速提款金額畫面",async()=>{await click(/提款.*Withdrawal/);await heading("請選擇提款金額");});
   await s(t,"F17","選擇 1,000 預設金額","確認畫面顯示 1,000",async()=>{await click("1,000 新土幣");await heading("請確認提款資訊");assert.match(await page.locator(".receipt").innerText(),/1,000/);});
-  await s(t,"F20","按返回並重新選提款","返回選單，可重新選金額",async()=>{await click("返回 Back");await heading("選擇服務");});
+  await s(t,"F20","按返回並重新選提款","返回選單，可重新選金額",async()=>{await click("不用換鈔 Keep denominations");await click("返回 Back");await heading("選擇服務");});
   await s(t,"F18","選其他金額並用鍵盤填寫","可輸入自訂金額",async()=>{await t.custom();selectedAmount=width===1366?2000:width===1440?100:3000;await input("提款金額").fill(String(selectedAmount));assert.equal(await input("提款金額").inputValue(),String(selectedAmount));});
   await s(t,"F19","確認金額","確認頁顯示所輸入的金額",async()=>{await click("確認金額 Confirm amount");await heading("請確認提款資訊");assert.match(await page.locator(".receipt").innerText(),new RegExp(selectedAmount.toLocaleString("en-US")));});
   await s(t,"F21","快速重複點擊確認提款","只進入一次處理",async()=>{
+    if(width!==1440) await click(width===1366 ? "要換百元鈔 Use 100 notes" : "不用換鈔 Keep denominations");
     const b=page.getByRole("button",{name:"確認提款 Confirm withdrawal",exact:true});const box=await b.boundingBox();
     await page.mouse.dblclick(box.x+box.width/2,box.y+box.height/2);
-    if(width!==1440) await click(width===1366 ? "要換百元鈔 Use 100 notes" : "不用換鈔 Keep denominations");
     await heading("交易處理中");
     processingVerified=await page.locator("#banknotes").isHidden();
   });
@@ -222,17 +222,12 @@ async function transaction(t, width) {
     assert(processingVerified);
     return "已在 F21 確認處理中畫面時同步檢查現金為隱藏，隨後才進入吐鈔";
   });
-  await heading("是否需要明細");
-  if(width===1366)await s(t,"D01","確認對話框選擇換百元鈔","後續以一份百元鈔配鈔",async()=>assert(await page.locator("#banknotes").isHidden()));
-  else if(width===1440)await s(t,"D02","確認低於 1,000 元的提款","直接進入明細選擇",async()=>assert.equal(await page.getByRole("dialog",{name:/是否將 1,000/}).count(),0));
-  await s(t,"F26","檢查明細處理選項","三個雙語選項可操作",async()=>assert.equal(await page.locator(".receipt-choices button").count(),3));
-  if(width===1366)await s(t,"F30","選列印明細表","記住選擇並等候領鈔，紙本尚未出現",async()=>{await click("列印明細表 Print receipt");await heading("請領取現金");assert(await page.locator("#printed-slip").isHidden());});
-  else if(width===1440)await s(t,"F28","選顯示於螢幕","記住選擇，先領取現金",async()=>{await click("不列印，顯示於螢幕 Display on screen");await heading("請領取現金");});
-  else await s(t,"F27","選不列印也不顯示","直接進入領鈔",async()=>{await click("不列印也不顯示 Skip receipt");await heading("請領取現金");});
-  await heading("請領取現金");
+  await s(t,"F36","觀察退卡","卡片由卡槽推出且現金隱藏",async()=>{await heading("請取回您的金融卡");assert(await page.locator("#banknotes").isHidden());await animation("#bank-card","eject");});
+  await s(t,"F37","等待兩秒","未取卡不吐鈔",async()=>{await page.waitForTimeout(2000);assert(await page.locator("#banknotes").isHidden());});
+  await s(t,"F38","點擊金融卡","取卡後才領鈔",async()=>{await page.locator("#bank-card").click();await heading("請領取您的現金");});
   await s(t,"F23","等待吐鈔","現金出口動畫運行並完成",()=>animation("#banknotes","cash"));
   await s(t,"F24","等待而不點現金 2 秒","現金不會自行領取",async()=>{
-    await page.waitForTimeout(2000);await heading("請領取現金");
+    await page.waitForTimeout(2000);await heading("請領取您的現金");
     const data=await view();
     if(data){
       const bundle=width===1366?[{denomination:1000,count:1},{denomination:100,count:10}]:width===1440?[{denomination:100,count:1}]:[{denomination:1000,count:3}];
@@ -243,33 +238,27 @@ async function transaction(t, width) {
     assert.equal(imgs.length,width===1366?4:width===1440?1:3);
     if(width===1366)assert.equal(new Set(imgs).size,2);
   });
-  await s(t,"F25","點擊已推出的現金","完成領鈔，依先前選擇進入明細或其他服務",async()=>{
-    await page.locator("#banknotes").click();await heading(width===1366 ? "請取走明細表" : width===1440 ? "交易明細" : "是否需要其他服務");
+  await s(t,"F25","點擊已推出的現金","完成領鈔後顯示明細選擇",async()=>{
+    await page.locator("#banknotes").click();await heading("是否需要明細");
   });
+  await s(t,"F26","檢查明細處理選項","三個雙語選項可操作",async()=>assert.equal(await page.locator(".receipt-choices button").count(),3));
+  if(width===1366)await s(t,"F30","選列印明細表","紙本推出",async()=>{await click("列印明細表 Print receipt");await heading("請取走明細表");});
+  else if(width===1440)await s(t,"F28","選顯示於螢幕","進入螢幕明細",async()=>{await click("不列印，顯示於螢幕 Display on screen");await heading("交易明細");});
+  else await s(t,"F27","選不列印也不顯示","直接結束",async()=>{await click("不列印也不顯示 Skip receipt");await heading("操作已結束");});
   if(width===1366){
     await s(t,"F31","觀察出單口的紙本","紙本留在出單口等候點選",async()=>{await page.waitForTimeout(2000);assert.match(await page.locator("#printed-slip").innerText(),/2,000/);});
-    await s(t,"F32","點擊紙本明細","明細置中，收起後進入其他服務",async()=>{await click("查看明細表");await click("收起明細表");await heading("是否需要其他服務");});
+    await s(t,"F32","點擊紙本明細","明細置中，收起後結束",async()=>{await click("查看明細表");await click("收起明細表");await heading("操作已結束");});
   } else if(width===1440){
     await s(t,"F29","對照明細與 Java 回應","金額與時間相符，使用遮罩帳號",async()=>{
       const detail=page.locator(".receipt-fields");
       assert.match(await detail.innerText(),/100 新土幣/);
       assert.match(await detail.innerText(),/0000\*{4}2027/);
       const data=await view();
-      if(data){const date=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei"}).format(new Date(data.transactionTime));assert((await detail.innerText()).includes(date));}
+      if(data){const date=new Intl.DateTimeFormat("zh-TW",{dateStyle:"short",timeZone:"Asia/Taipei"}).format(new Date(data.transactionTime));assert((await detail.innerText()).includes(date));}
     });
     await click("繼續 Continue");
   }
-  await heading("是否需要其他服務");
-  if(width===1920){
-    await s(t,"F33","選繼續服務","鏡頭保持操作視角",async()=>{await click("繼續服務 More services");await heading("選擇服務");assert.deepEqual(await physical(),near);});
-    await s(t,"F34","確認回到選單","可再次提款",async()=>{assert(await page.getByRole("button",{name:/提款.*Withdrawal/}).isEnabled());});
-    await click("取消 / 退卡 Cancel / Eject card");
-  } else {
-    await s(t,"F35","選結束交易","出現取卡提示",async()=>{await click("結束交易 End transaction");await heading("請取回卡片");});
-  }
-  await s(t,"F36","觀察退卡","卡片由卡槽推出且圖層可見",()=>animation("#bank-card","eject"));
-  await s(t,"F37","等待兩秒","沒有提前退回待機",async()=>{await page.waitForTimeout(2000);assert.deepEqual(await physical(),near);await heading("請取回卡片");});
-  await s(t,"F38","點擊露出的金融卡","完成取卡",async()=>{assert(await page.locator("#banknotes").isHidden());await page.locator("#bank-card").click();await heading("操作已結束");});
+  await s(t,"F33","檢查再次服務","再次服務不可選",async()=>{await heading("操作已結束");assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());});
   await s(t,"F39","查看結束畫面","鏡頭尚未提前拉遠",async()=>{await heading("操作已結束");assert.deepEqual(await physical(),near);});
   await s(t,"F40","等待待機並觀察拉遠","鏡頭經過中間比例",async()=>{
     await heading("歡迎使用吃土銀行 ATM");await page.waitForFunction(()=>{const a=new DOMMatrix(getComputedStyle(document.querySelector(".camera-world")).transform).a;return a>1.04&&a<1.37;});
@@ -315,6 +304,7 @@ async function amountExceptions(t) {
   await t.takeCard();await t.idle();await t.begin();await t.pin();await t.custom();
   await s(t,"E14","自訂金額 60,000","顯示餘額不足",async()=>{await t.choose(60000);await heading("餘額不足");});
   await click(/重新輸入金額/);await t.choose(1000);await heading("請確認提款資訊");
+  await click("不用換鈔 Keep denominations");
   await s(t,"E17","確認付款前取消","回傳取消狀態並退卡",t.cancel);
   await t.takeCard();await t.idle();
 }
@@ -324,16 +314,13 @@ async function deviceExceptions(t) {
   await t.begin();await t.pin();await click("1,000 新土幣");
   await s(t,"E27","雙擊確認提款","前端只送出一次有效確認，Java 只進入一次處理",async()=>{
     const seen=[];const listener=r=>{if(r.url().endsWith("/action")&&r.postDataJSON()?.action==="submit")seen.push(r);};
+    await click("不用換鈔 Keep denominations");
     page.on("request",listener);
     await page.getByRole("button",{name:"確認提款 Confirm withdrawal",exact:true}).dblclick().catch(e=>{if(!String(e).includes("detached"))throw e;});
-    await click("不用換鈔 Keep denominations");await heading("是否需要明細");page.off("request",listener);
+    await heading("請取回您的金融卡");page.off("request",listener);
     if(!t.offline)assert.equal(seen.length,1);
     const data=await view();if(data)assert.equal(data.amount,1000);
   });
-  await s(t,"E28","快速點擊列印選項","只記住一次列印選擇",async()=>{await page.getByRole("button",{name:"列印明細表 Print receipt",exact:true}).dblclick().catch(e=>{if(!String(e).includes("detached"))throw e;});await heading("請領取現金");});
-  await page.locator("#banknotes").click();
-  await click("查看明細表");await click("收起明細表");
-  await click("結束交易 End transaction");await heading("請取回卡片");
   await s(t,"E23","不取卡並確認計時","卡片仍可領取且秒數遞減",async()=>{
     const before=Number(await page.locator("#timer").innerText());await page.waitForTimeout(1100);
     assert(Number(await page.locator("#timer").innerText())<before);assert(await page.locator("#bank-card").isVisible());
@@ -344,10 +331,10 @@ async function deviceExceptions(t) {
     return "實等 36 秒，展示逾時後回待機";
   });
   await t.begin();await t.pin();await click("1,000 新土幣");
-  await click("確認提款 Confirm withdrawal");await click("不用換鈔 Keep denominations");
-  await click("列印明細表 Print receipt");await click("結束交易 End transaction");
-  await page.locator("#bank-card").click();await heading("請領取現金");
-  await s(t,"E21","等 5 秒不領鈔","現金仍待領，未進入明細選擇",async()=>{await page.waitForTimeout(5000);await heading("請領取現金");assert(await page.locator("#banknotes").isVisible());});
+  await click("不用換鈔 Keep denominations");await click("確認提款 Confirm withdrawal");
+  await heading("請取回您的金融卡");
+  await page.locator("#bank-card").click();await heading("請領取您的現金");
+  await s(t,"E21","等 5 秒不領鈔","現金仍待領，未進入明細選擇",async()=>{await page.waitForTimeout(5000);await heading("請領取您的現金");assert(await page.locator("#banknotes").isVisible());});
   await s(t,"E29","現金尚未領取期間重新整理",t.offline ? "回到待機（離線版限制）" : "維持交易中與出鈔狀態",async()=>{
     if(t.offline){
       // Reload the same standalone document rather than re-inject its runtime state.
@@ -355,15 +342,16 @@ async function deviceExceptions(t) {
       await heading("歡迎使用吃土銀行 ATM");
       return "離線版以頁面記憶體運作，依離線驗收範圍重新整理後回到待機";
     }
-    await page.reload({waitUntil:"domcontentloaded"});await heading("請領取現金");
+    await page.reload({waitUntil:"domcontentloaded"});await heading("請領取您的現金");
     assert(await page.locator("#banknotes").isVisible());
   }).catch(()=>{});
   if(t.offline) {
     await t.begin();await t.pin();await click("1,000 新土幣");
-    await click("確認提款 Confirm withdrawal");await click("不用換鈔 Keep denominations");
-    await click("列印明細表 Print receipt");await click("結束交易 End transaction");await page.locator("#bank-card").click();
+    await click("不用換鈔 Keep denominations");await click("確認提款 Confirm withdrawal");
+    await heading("請取回您的金融卡");await page.locator("#bank-card").click();
   }
   await page.locator("#banknotes").click();
+  await s(t,"E28","快速點擊列印選項","只推出一張明細",async()=>{await page.getByRole("button",{name:"列印明細表 Print receipt",exact:true}).dblclick().catch(e=>{if(!String(e).includes("detached"))throw e;});await heading("請取走明細表");});
   await s(t,"E25","等 5 秒不領紙本","紙本持續留在出單口",async()=>{await heading("請取走明細表");await page.waitForTimeout(5000);assert(await page.locator("#printed-slip").isVisible());});
   await click("查看明細表");await click("收起明細表");await t.idle();
   if(!t.offline){
@@ -385,17 +373,16 @@ async function soundAcceptance(t) {
   await s(t,"A02","開始並拖入卡片","讀卡震盪器 240 Hz 啟動一次",async()=>{await t.begin();assert.equal(await count(240),1);});
   await s(t,"A01","按實體鍵盤 1","按鍵聲 740 Hz 啟動",async()=>{await key("1").click();assert.equal(await count(740),1);});
   await input("PIN 碼").fill("1234");await click("繼續 Continue");await click("1,000 新土幣");
-  await click("確認提款 Confirm withdrawal");await click("不用換鈔 Keep denominations");
-  await click("列印明細表 Print receipt");
-  await s(t,"A03","選結束交易","退卡聲 100 Hz 啟動一次",async()=>{await click("結束交易 End transaction");await heading("請取回卡片");assert.equal(await count(100),1);});
+  await click("不用換鈔 Keep denominations");await click("確認提款 Confirm withdrawal");
+  await s(t,"A03","等待交易處理完成","退卡聲 100 Hz 啟動一次",async()=>{await heading("請取回您的金融卡");assert.equal(await count(100),1);});
   await s(t,"A08","查看退卡語音事件","提交 zh-TW 語音提示",async()=>assert.equal(await speech("請取回您的金融卡"),1));
   await s(t,"A06","留在取卡逾 8 秒","取卡提醒啟動",async()=>{await page.waitForFunction(()=>audioEvidence.some(e=>e.data?.frequency===530),null,{timeout:12000});assert.equal(await count(530),1);});
-  await s(t,"A04","取卡後吐鈔","吐鈔聲 126 Hz 啟動一次",async()=>{await page.locator("#bank-card").click();await heading("請領取現金");assert.equal(await count(126),1);});
+  await s(t,"A04","取卡後吐鈔","吐鈔聲 126 Hz 啟動一次",async()=>{await page.locator("#bank-card").click();await heading("請領取您的現金");assert.equal(await count(126),1);});
   await s(t,"A14","取卡後切入領鈔","取消先前的取卡語音提醒",async()=>assert(await page.evaluate(()=>audioEvidence.some(e=>e.kind==="speech-cancel"))));
   await s(t,"A09","查看領鈔語音事件","提交 zh-TW 語音提示",async()=>assert.equal(await speech("請領取您的現金"),1));
   await s(t,"A07","留在領鈔逾 8 秒","領鈔提醒啟動",async()=>{await page.waitForFunction(()=>audioEvidence.filter(e=>e.data?.frequency===530).length>=2,null,{timeout:12000});assert.equal(await count(530),2);});
   await s(t,"A12","等待多次輪詢","吐鈔聲及語音不重播",async()=>{await page.waitForTimeout(1100);assert.equal(await count(126),1);assert.equal(await speech("請領取您的現金"),1);});
-  await s(t,"A05","領鈔後出紙本","印表機聲 205 Hz 此時才啟動",async()=>{assert.equal(await count(205),0);await page.locator("#banknotes").click();await heading("請取走明細表");assert.equal(await count(205),1);});
+  await s(t,"A05","領鈔後出紙本","印表機聲 205 Hz 此時才啟動",async()=>{assert.equal(await count(205),0);await page.locator("#banknotes").click();await click("列印明細表 Print receipt");await heading("請取走明細表");assert.equal(await count(205),1);});
   await s(t,"A13","領鈔後等 8.5 秒","領鈔提醒停止",async()=>{const before=await count(530);await page.waitForTimeout(8500);assert.equal(await count(530),before);});
   await click("查看明細表");await click("收起明細表");
 }

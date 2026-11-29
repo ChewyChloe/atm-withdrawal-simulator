@@ -88,21 +88,30 @@ const { chromium } = require("playwright");
       } else {
         await click("1,000 新土幣");
       }
-      await click("確認提款 Confirm withdrawal");
       await click(width === 1366 ? "要換百元鈔 Use 100 notes" : "不用換鈔 Keep denominations");
-      await heading("是否需要明細");
+      await click("確認提款 Confirm withdrawal");
+      await heading("請取回您的金融卡");
+      await page.waitForTimeout(4700);
+      await heading("請取回您的金融卡");
+      const returned = page.locator("#bank-card");
+      assert.match(await returned.locator("img").getAttribute("src"), /tahang-bank|data:image/);
+      await inside("#bank-card");
+      assert.deepEqual(await bounds(),near);
+      await capture("card");
       assert(await page.locator("#banknotes").isHidden());
-      await click(width===1366 ? "列印明細表 Print receipt" : width===1440 ? "不列印，顯示於螢幕 Display on screen" : "不列印也不顯示 Skip receipt");
-      assert(await page.locator("#printed-slip").isHidden());
-      await heading("請領取現金");
+      await returned.click();
+      await heading("請領取您的現金");
       await page.locator("#banknotes").evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
       await inside("#banknotes");
       await capture("cash");
       await page.waitForTimeout(4700);
-      await heading("請領取現金");
+      await heading("請領取您的現金");
       assert.equal((await page.locator("#banknotes").innerText()).trim(),"");
       if (width === 1366) assert.equal(await page.locator("#banknotes img").count(),3);
       await page.locator("#banknotes").click();
+      await heading("是否需要明細");
+      assert(await page.locator("#banknotes").isHidden());
+      await click(width===1366 ? "列印明細表 Print receipt" : width===1440 ? "不列印，顯示於螢幕 Display on screen" : "不列印也不顯示 Skip receipt");
       if (width === 1366) {
         await heading("請取走明細表");
         await page.waitForTimeout(4700);
@@ -114,26 +123,6 @@ const { chromium } = require("playwright");
         await heading("交易明細");
         await click("繼續 Continue");
       }
-      await heading("是否需要其他服務");
-      if (width === 1920) {
-        await click("繼續服務 More services");
-        await heading("選擇服務");
-        assert.deepEqual(await bounds(), near);
-        assert(await page.getByRole("button",{name:/提款.*Withdrawal/}).isEnabled());
-        await click("取消 / 退卡 Cancel / Eject card");
-      } else {
-        await click("結束交易 End transaction");
-      }
-      await heading("請取回卡片");
-      await page.waitForTimeout(4700);
-      await heading("請取回卡片");
-      const returned = page.locator("#bank-card");
-      assert.match(await returned.locator("img").getAttribute("src"), /tahang-bank|data:image/);
-      await inside("#bank-card");
-      assert.deepEqual(await bounds(),near);
-      await capture("card");
-      assert(await page.locator("#banknotes").isHidden());
-      await returned.click();
       await heading("操作已結束");
       assert.deepEqual(await bounds(), near);
       await heading("歡迎使用吃土銀行 ATM");

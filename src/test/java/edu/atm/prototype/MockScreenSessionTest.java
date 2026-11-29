@@ -25,19 +25,20 @@ class MockScreenSessionTest {
         try(var pool=Executors.newFixedThreadPool(4)) {
             for(int i=0;i<20;i++)pool.submit(()->mock.action("submit",null));
         }
-        clock.now=1300;assertEquals("receiptPrompt",mock.view().screen());
-        var dispensed = mock.action("services", null);
-        assertEquals("cash", dispensed.screen());
-        assertEquals(1000L, dispensed.amount());
-        assertEquals("cash", mock.action("more", null).screen());
-        assertEquals("cash", mock.action("done", null).screen());
-        assertEquals("services", mock.action("takeCash", null).screen());
-        assertEquals("services", mock.action("takeCash", null).screen());
-        var waitingForCard = mock.action("done", null);
+        clock.now=1300;
+        var waitingForCard = mock.view();
         assertEquals("card", waitingForCard.screen());
         assertTrue(waitingForCard.cashBundle().isEmpty());
         assertEquals("card", mock.action("takeCash", null).screen());
-        assertEquals("complete", mock.action("takeCard", null).screen());
+        var cash = mock.action("takeCard", null);
+        assertEquals("cash", cash.screen());
+        assertNull(cash.cardId());
+        assertEquals(1000L, cash.amount());
+        assertEquals("cash", mock.action("takeCard", null).screen());
+        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
+        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
+        assertEquals("complete", mock.action("services", null).screen());
+        assertEquals("complete", mock.action("more", null).screen());
         mock.action("finish",null);
         assertEquals("standby",mock.view().screen());assertNull(mock.view().amount());
     }
@@ -78,15 +79,17 @@ class MockScreenSessionTest {
         mock.action("submit", null);
 
         clock.now = MockSettings.PROCESS_MILLIS;
-        assertEquals("receiptPrompt", mock.view().screen());
-        assertEquals("cash", mock.action("printReceipt", null).screen());
-        assertEquals("cash", mock.action("more", null).screen());
+        assertEquals("card", mock.view().screen());
+        assertEquals("card", mock.action("printReceipt", null).screen());
+        assertEquals("card", mock.action("more", null).screen());
+        assertEquals("cash", mock.action("takeCard", null).screen());
         assertEquals(1000L, mock.action("select", 2000L).amount());
         assertEquals("cash", mock.action("takeReceipt", null).screen());
-        assertEquals("cash", mock.action("takeCard", null).screen());
+        assertEquals("cash", mock.action("printReceipt", null).screen());
 
         clock.now += 1000;
-        var receipt = mock.action("takeCash", null);
+        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
+        var receipt = mock.action("printReceipt", null);
         assertEquals("printingReceipt", receipt.screen());
         assertEquals(5L, receipt.fee());
         assertEquals(clock.instant(), receipt.transactionTime());
@@ -96,14 +99,18 @@ class MockScreenSessionTest {
         assertNull(receipt.receiptDetails().availableBalance());
         assertEquals("printingReceipt", mock.action("more", null).screen());
         var services = mock.action("takeReceipt", null);
-        assertEquals("services", services.screen());
-        assertEquals("ridge", services.cardId());
+        assertEquals("complete", services.screen());
+        assertNull(services.cardId());
         assertNull(services.amount());
         assertNull(services.transactionTime());
         assertNull(services.receiptDetails());
         assertFalse(services.withdrawalReady());
-        assertEquals("menu", mock.action("more", null).screen());
-        assertEquals(2000L, mock.action("select", 2000L).amount());
+        assertEquals("complete", mock.action("more", null).screen());
+        assertNull(mock.action("select", 2000L).amount());
+        mock.action("finish", null);
+        mock.action("start", null);
+        assertEquals("pin", mock.action("insert", null, "ridge", null).screen());
+        assertEquals("pin", mock.action("select", 2000L).screen());
     }
 
     @Test void invalidInputsAndIndependentSessions() {

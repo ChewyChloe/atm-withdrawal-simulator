@@ -4,16 +4,14 @@ let demo = {screen:"standby", amount:null, balance:null, cardId:null, quickAmoun
 let deadline = 0;
 let failures = 0;
 let exchangeThousand = false;
-let receiptChoice = "services";
 let receiptCardId = null;
 let reference = null;
 const canExchangeThousand = () => demo.amount >= 1000 && demo.amount % 100 === 0;
 function demoOpen(screen) {
   demo.screen = screen;
-  if (["services","standby","complete","cancelled","timeout","failure"].includes(screen)) {
+  if (["standby","complete","cancelled","timeout","failure"].includes(screen)) {
     Object.assign(demo,{amount:null,transactionTime:null,withdrawalReady:false});
     exchangeThousand = false;
-    receiptChoice = "services";
     receiptCardId = null;
     reference = null;
   }
@@ -38,16 +36,16 @@ async function request(path, event) {
     amount:{back:"menu",cancel:"cancelled"},
     insufficient:{retryAmount:"amount",cancel:"cancelled"},
     confirm:{submit:"processing",submitSmallNotes:"processing",back:"menu",cancel:"cancelled"},
-    cash:{takeCash:receiptChoice},
-    receiptPrompt:{services:"cash",receipt:"cash",printReceipt:"cash"},
-    receipt:{services:"services"}, printingReceipt:{takeReceipt:"services"},
-    services:{more:"menu",done:"card"}, card:{takeCard:"complete"},
+    cash:{takeCash:"receiptPrompt"},
+    receiptPrompt:{services:"complete",receipt:"receipt",printReceipt:"printingReceipt"},
+    receipt:{services:"complete"}, printingReceipt:{takeReceipt:"complete"},
+    card:{takeCard:demo.withdrawalReady ? "cash" : "complete"},
   };
   if (Date.now() >= deadline) {
-    const automatic = {processing:planCashBundle().length ? "receiptPrompt" : "failure",locked:"card",failure:"card",cancelled:demo.cardId ? "card" : "standby",
+    const automatic = {processing:planCashBundle().length ? "card" : "failure",locked:"card",failure:"card",cancelled:demo.cardId ? "card" : "standby",
       card:"timeout",complete:"standby",timeout:"standby"};
     if (automatic[demo.screen]) {
-      if (automatic[demo.screen] === "receiptPrompt") {
+      if (demo.screen === "processing" && automatic.processing === "card") {
         demo.withdrawalReady = true;
         receiptCardId = demo.cardId;
       }
@@ -68,9 +66,6 @@ async function request(path, event) {
       demo.balance = demo.balance === null ? 50000 : null;
     } else if (allowed[demo.screen]?.[action]) {
       if (demo.screen === "confirm") exchangeThousand = action === "submitSmallNotes" && canExchangeThousand();
-      if (demo.screen === "receiptPrompt") {
-        receiptChoice = action === "receipt" ? "receipt" : action === "printReceipt" ? "printingReceipt" : "services";
-      }
       if (action === "takeCash") {
         demo.transactionTime = new Date().toISOString();
         reference = "DEMO-" + [...crypto.getRandomValues(new Uint32Array(3))]

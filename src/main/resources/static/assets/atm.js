@@ -69,7 +69,7 @@ const buttonEnglish = new Map([
   ["其他金額", "Other amount"],
   ["重新輸入", "Try again"],
   ["重新輸入金額", "Enter another amount"],
-  ["繼續服務", "More services"],
+  ["再次服務", "More services"],
   ["結束交易", "End transaction"],
   ["要換百元鈔", "Use 100 notes"],
   ["不用換鈔", "Keep denominations"],
@@ -284,12 +284,11 @@ function render(v) {
       r.className = "receipt";
       r.innerHTML = `<span>提款金額</span><strong>${money(v.amount)}</strong>`;
       c.append(r);
+      let useSmallNotes = false;
       nav(true, "確認提款", () => {
-        if (!v.canExchangeThousand) {
-          act("submit");
-          return;
-        }
-        if (stage.querySelector(".exchange-dialog")) return;
+        if (!stage.querySelector(".exchange-dialog")) act(useSmallNotes ? "submitSmallNotes" : "submit");
+      });
+      if (v.canExchangeThousand) {
         const dialog = document.createElement("section");
         dialog.className = "exchange-dialog";
         dialog.setAttribute("role", "dialog");
@@ -299,15 +298,24 @@ function render(v) {
         panel.innerHTML = '<h2 id="exchange-title">是否將 1,000 新土幣<br>換成 10 張百元鈔？</h2>';
         const choices = document.createElement("div");
         choices.className = "exchange-actions";
+        function choose(exchange) {
+          useSmallNotes = exchange;
+          dialog.remove();
+          updatePhysicalKeys();
+          const summary = document.createElement("p");
+          summary.textContent = exchange ? "將 1,000 新土幣換成 10 張百元鈔" : "維持原配鈔";
+          c.append(summary);
+          dock.querySelector('[data-key="確認"]').focus({preventScroll:true});
+        }
         choices.append(
-          button("不用換鈔", () => act("submit"), "back"),
-          button("要換百元鈔", () => act("submitSmallNotes"))
+          button("不用換鈔", () => choose(false), "back"),
+          button("要換百元鈔", () => choose(true))
         );
         panel.append(choices);
         dialog.append(panel);
         stage.append(dialog);
         choices.firstElementChild.focus({preventScroll:true});
-      });
+      }
       break;
     }
     case "processing":
@@ -319,7 +327,7 @@ function render(v) {
       break;
     case "cash":
       shell(
-        "請領取現金",
+        "請領取您的現金",
         "",
         `<strong class="withdrawal-amount">${money(v.amount)}</strong>`,
       );
@@ -327,7 +335,7 @@ function render(v) {
       break;
     case "card": {
       const c = shell(
-        "請取回卡片",
+        "請取回您的金融卡",
         "",
         '<img class="card-icon" src="/assets/brand/eat-soil-bank-logo.svg" alt="退出的金融卡">',
       );
@@ -338,10 +346,13 @@ function render(v) {
 
       break;
     }
-    case "complete":
+    case "complete": {
       shell("操作已結束", "謝謝您的使用");
-
+      const more = button("再次服務", null);
+      more.disabled = true;
+      dock.append(more);
       break;
+    }
     case "failure":
       shell(
         "交易失敗",
@@ -381,12 +392,6 @@ function render(v) {
     }
     case "printingReceipt":
       shell("請取走明細表", "點選出單口的明細表即可查看");
-      break;
-    case "services":
-      shell("是否需要其他服務", "若要結束交易，請取回金融卡");
-      dock.append(
-        button("繼續服務", () => act("more")),
-        button("結束交易", () => act("done")));
       break;
     case "receipt": {
       stage.innerHTML = `<article class="receipt-panel">

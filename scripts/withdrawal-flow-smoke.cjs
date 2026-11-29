@@ -106,18 +106,19 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     await h("請確認提款資訊");
     await verify("07-confirm");
     assert.equal(await page.getByRole("checkbox").count(),0);
-    await key("確認").click();
     const exchange=page.getByRole("dialog",{name:/是否將 1,000/});
     await exchange.waitFor();
     await verify("08-exchange",[".exchange-dialog"]);
     await click(index%2 ? "不用換鈔 Keep denominations" : "要換百元鈔 Use 100 notes");
+    await key("確認").click();
     await h("交易處理中");
     await verify("09-processing");
-    await h("是否需要明細");
+    await h("請取回您的金融卡");
     assert(await page.locator("#banknotes").isHidden());
-    await verify("10-receipt-options");
-    await click(["列印明細表 Print receipt","不列印，顯示於螢幕 Display on screen","不列印也不顯示 Skip receipt"][receipt]);
-    await h("請領取現金");
+    assert(await page.locator("#printed-slip").isHidden());
+    await verify("14-card",["#bank-card"]);
+    await page.locator("#bank-card").click();
+    await h("請領取您的現金");
     assert(await page.locator("#bank-card").isHidden());
     assert(await page.locator("#printed-slip").isHidden());
     if(!offline){
@@ -128,6 +129,10 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     assert.equal((await page.locator("#banknotes").innerText()).trim(),"");
     assert(await page.locator("#printed-slip").isHidden());
     await page.locator("#banknotes").click();
+    await h("是否需要明細");
+    assert(await page.locator("#banknotes").isHidden());
+    await verify("10-receipt-options");
+    await click(["列印明細表 Print receipt","不列印，顯示於螢幕 Display on screen","不列印也不顯示 Skip receipt"][receipt]);
     async function checkDetails(selector) {
       const fields = page.locator(selector + " .receipt-fields");
       for (const field of ["交易時間","機台代號","設置地點","提款機銀行代號","發卡銀行代號","帳號","交易類別","交易金額","手續費","可用餘額","交易序號","交易結果"]) {
@@ -171,24 +176,12 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
       }
       await click("繼續 Continue");
     }
-    await h("是否需要其他服務");
-    await verify("12-services");
-    if(main){
-      await click("繼續服務 More services");
-      await h("選擇服務");
-      assert(await page.locator(".quick-column button").evaluateAll(buttons=>buttons.every(button=>!button.disabled)));
-      assert(await page.getByRole("button",{name:/提款.*Withdrawal/}).isEnabled());
-      await verify("13-ready-menu");
-      await click("取消 / 退卡 Cancel / Eject card");
-    } else {
-      await click("結束交易 End transaction");
-    }
-    await h("請取回卡片");
-    assert(await page.locator("#banknotes").isHidden());
-    await verify("14-card",["#bank-card"]);
-    await page.locator("#bank-card").click();
     await h("操作已結束");
+    assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());
     await verify("16-complete");
+    await h("是否開始使用 ATM？");
+    await click("開始使用 Start");
+    await h("請插入金融卡");
     assert.deepEqual(errors,[]);
     console.log("PASS",label,["print","screen","skip"][receipt]);
   } finally {await page.close();}

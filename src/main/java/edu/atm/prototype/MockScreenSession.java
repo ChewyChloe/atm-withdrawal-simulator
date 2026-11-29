@@ -5,7 +5,7 @@ import java.util.List;
 
 /** 暫用展示狀態容器，非正式領域模型；收到 UML 後替換。無驗證、帳務或設備操作。 */
 public final class MockScreenSession {
-    public static final List<String> SCREENS = List.of("standby", "insert", "pin", "pinError", "locked", "insufficient", "services", "receiptPrompt", "printingReceipt", "receipt", "menu", "quick", "amount", "confirm", "processing", "cash", "card", "complete", "failure", "cancelled", "timeout");
+    public static final List<String> SCREENS = List.of("standby", "insert", "pin", "pinError", "locked", "insufficient", "receiptPrompt", "printingReceipt", "receipt", "menu", "quick", "amount", "confirm", "processing", "cash", "card", "complete", "failure", "cancelled", "timeout");
     private final Clock clock;
     private String screen = "standby";
     private String scenario = "normal";
@@ -17,10 +17,8 @@ public final class MockScreenSession {
     private int pinFailures;
     private String cardId;
     private String receiptCardId;
-    private ReceiptChoice receiptChoice = ReceiptChoice.NONE;
     private String transactionReference;
 
-    private enum ReceiptChoice { NONE, SCREEN, PRINT }
     private java.time.Instant transactionTime;
 
     public MockScreenSession(Clock clock) { this.clock = clock; }
@@ -41,7 +39,7 @@ public final class MockScreenSession {
             else if (scenario.equals("normal") && !planCashBundle().isEmpty()) {
                 withdrawalReady = true;
                 receiptCardId = cardId;
-                open("receiptPrompt");
+                open("card");
             }
             else open("failure");
         }
@@ -75,11 +73,7 @@ public final class MockScreenSession {
     private void recordCashCollection() {
         transactionTime = clock.instant();
         transactionReference = java.util.UUID.randomUUID().toString();
-        open(switch (receiptChoice) {
-            case PRINT -> "printingReceipt";
-            case SCREEN -> "receipt";
-            case NONE -> "services";
-        });
+        open("receiptPrompt");
     }
 
     private boolean canExchangeThousand() {
@@ -103,12 +97,11 @@ public final class MockScreenSession {
         transactionTime = null;
         transactionReference = null;
         receiptCardId = null;
-        receiptChoice = ReceiptChoice.NONE;
     }
 
     private void open(String next) {
         screen = next;
-        if (List.of("services", "standby", "complete", "cancelled", "timeout", "failure").contains(next)) {
+        if (List.of("standby", "complete", "cancelled", "timeout", "failure").contains(next)) {
             clearWithdrawal();
         }
         reveal = false;
@@ -140,18 +133,10 @@ public final class MockScreenSession {
             }
             case "retryPin" -> { if (screen.equals("pinError")) open("pin"); }
             case "retryAmount" -> { if (screen.equals("insufficient")) { amount = null; open("amount"); } }
-            case "printReceipt", "receipt" -> {
-                if (screen.equals("receiptPrompt")) {
-                    receiptChoice = action.equals("printReceipt") ? ReceiptChoice.PRINT : ReceiptChoice.SCREEN;
-                    open("cash");
-                }
-            }
-            case "services" -> {
-                if (screen.equals("receiptPrompt")) open("cash");
-                else if (screen.equals("receipt")) open("services");
-            }
-            case "more" -> { if (screen.equals("services")) open("menu"); }
-            case "done" -> { if (screen.equals("services")) open("card"); }
+            case "printReceipt" -> { if (screen.equals("receiptPrompt")) open("printingReceipt"); }
+            case "receipt" -> { if (screen.equals("receiptPrompt")) open("receipt"); }
+            case "services" -> { if (List.of("receiptPrompt", "receipt").contains(screen)) open("complete"); }
+            case "more", "done" -> { } // 舊版操作不得重新啟用提款。
             case "withdraw" -> { if (screen.equals("menu") && !withdrawalReady) open("quick"); }
             case "custom" -> { if (!withdrawalReady && (screen.equals("menu") || screen.equals("quick"))) open("amount"); }
             case "select" -> {
@@ -167,11 +152,11 @@ public final class MockScreenSession {
                 }
             } // 重複送出不重啟處理。
             case "takeCash" -> { if (screen.equals("cash")) recordCashCollection(); }
-            case "takeReceipt" -> { if (screen.equals("printingReceipt")) open("services"); }
+            case "takeReceipt" -> { if (screen.equals("printingReceipt")) open("complete"); }
             case "takeCard" -> {
                 if (screen.equals("card")) {
                     cardId = null;
-                    open("complete");
+                    open(withdrawalReady ? "cash" : "complete");
                 }
             }
             case "cancel" -> { if (List.of("insert", "pin", "pinError", "insufficient", "menu", "quick", "amount", "confirm").contains(screen)) open("cancelled"); }
@@ -188,12 +173,11 @@ public final class MockScreenSession {
         if (target == null || selectedScenario == null || !SCREENS.contains(target) || !List.of("normal", "dispenseFailure", "timeout").contains(selectedScenario))
             throw new IllegalArgumentException("未知的展示情境");
         scenario = selectedScenario;
-        amount = List.of("confirm", "processing", "cash", "printingReceipt", "receipt", "receiptPrompt", "services").contains(target) ? 1000L : null;
+        amount = List.of("confirm", "processing", "cash", "printingReceipt", "receipt", "receiptPrompt").contains(target) ? 1000L : null;
         exchangeThousand = false;
         withdrawalReady = List.of("receiptPrompt", "receipt", "printingReceipt", "cash").contains(target);
         cardId = List.of("standby", "insert").contains(target) ? null : "soil";
         receiptCardId = cardId;
-        receiptChoice = ReceiptChoice.NONE;
         boolean showsReceipt = List.of("receipt", "printingReceipt").contains(target);
         transactionTime = showsReceipt ? clock.instant() : null;
         transactionReference = showsReceipt ? java.util.UUID.randomUUID().toString() : null;

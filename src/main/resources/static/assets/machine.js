@@ -171,6 +171,7 @@ function keyFeedback(label) {
   }
 }
 function physicalKeyTarget(key) {
+  if (stage.querySelector(".exchange-dialog")) return null;
   return [...document.querySelectorAll(".terminal button[data-key]")]
     .find(button => button.dataset.key === key && !button.disabled);
 }
