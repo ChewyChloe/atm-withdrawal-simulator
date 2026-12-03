@@ -1,21 +1,49 @@
 package edu.atm.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+@Entity
+@Table(name = "transaction_records")
 public class TransactionRecord {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long transactionId;
+
+    @Column(nullable = false, unique = true, length = 64)
     private String reference;              // UUID，對齊前端收據編號
+
+    @Column(nullable = false, length = 32)
     private String atmId;
+
+    @Column(nullable = false, length = 32)
     private String cardNumber;
+
+    @Column(nullable = false, length = 32)
     private String accountNumber;
+
+    @Column(nullable = false)
     private LocalDateTime transactionTime;
+
     private long amount;
     private long fee;
-    private String transactionType;        // "WITHDRAWAL", "BALANCE_INQUIRY", "AUTH_FAILED"
+
+    @Column(nullable = false, length = 32)
+    private String transactionType;        // "WITHDRAWAL", "INTERBANK_WITHDRAWAL", "BALANCE_INQUIRY", "AUTH_FAILED"
+
     private boolean exchangeHundredBills;
     private boolean receiptPrinted;
-    private String result;                 // "SUCCESS", "FAILED"
+
+    @Column(nullable = false, length = 32)
+    private String result;                 // "SUCCESS", "CARD_LOCKED", "FAILED"
+
     private int failedAttemptCount;
 
     public TransactionRecord() {}

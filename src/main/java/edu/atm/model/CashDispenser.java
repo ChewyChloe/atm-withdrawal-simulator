@@ -1,11 +1,26 @@
 package edu.atm.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.util.ArrayList;
 import java.util.List;
 
+@Entity
+@Table(name = "cash_dispensers")
 public class CashDispenser {
+    public static final String DEFAULT_ATM_ID = "ATM-DEMO-01";
+
+    @Id
+    @Column(length = 32)
+    private String atmId = DEFAULT_ATM_ID;
+
     private int thousandBillCount;
     private int hundredBillCount;
+
+    @Column(nullable = false, length = 16)
     private String status; // "ONLINE", "OUT_OF_CASH", "MAINTENANCE"
 
     public record CashNote(int denomination, int count) {}
@@ -13,6 +28,11 @@ public class CashDispenser {
     public CashDispenser() {}
 
     public CashDispenser(int thousandBillCount, int hundredBillCount, String status) {
+        this(DEFAULT_ATM_ID, thousandBillCount, hundredBillCount, status);
+    }
+
+    public CashDispenser(String atmId, int thousandBillCount, int hundredBillCount, String status) {
+        this.atmId = atmId;
         this.thousandBillCount = thousandBillCount;
         this.hundredBillCount = hundredBillCount;
         this.status = status;
@@ -70,6 +90,9 @@ public class CashDispenser {
         }
         return bundle;
     }
+
+    public String getAtmId() { return atmId; }
+    public void setAtmId(String atmId) { this.atmId = atmId; }
 
     public int getThousandBillCount() { return thousandBillCount; }
     public void setThousandBillCount(int thousandBillCount) { this.thousandBillCount = thousandBillCount; }

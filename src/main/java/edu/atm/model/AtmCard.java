@@ -1,16 +1,34 @@
 package edu.atm.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+@Entity
+@Table(name = "atm_cards")
 public class AtmCard {
-    private String cardId;          // 對應前端卡片 ID，例如 "soil", "ridge"
+    @Id
+    @Column(length = 32)
     private String cardNumber;      // 卡號 {PK}
+
+    @Column(nullable = false, unique = true, length = 32)
+    private String cardId;          // 對應前端卡片 ID，例如 "soil", "ridge", "frozen"
+
+    @Column(nullable = false, length = 64)
     private String pinHash;         // SHA-256 雜湊後的 PIN
+
+    @Column(nullable = false, length = 16)
     private String cardStatus;      // "ACTIVE", "LOCKED"
+
     private int failCount;          // 連續輸入錯誤次數 (BR-02)
+
+    @Column(nullable = false, length = 32)
     private String accountNumber;   // 連結的帳戶號碼
 
     public AtmCard() {}
@@ -46,6 +64,14 @@ public class AtmCard {
         return this.pinHash != null && this.pinHash.equals(hashPin(rawPin));
     }
 
+    /** 變更密碼並重新計算雜湊值 */
+    public void changePin(String newRawPin) {
+        if (newRawPin == null || !newRawPin.matches("[0-9]{4,12}")) {
+            throw new IllegalArgumentException("新密碼必須為 4 至 12 位數字。");
+        }
+        this.pinHash = hashPin(newRawPin);
+    }
+
     public void incrementFailCount() {
         this.failCount++;
     }
@@ -56,6 +82,11 @@ public class AtmCard {
 
     public void lockCard() {
         this.cardStatus = "LOCKED";
+    }
+
+    public void unlockCard() {
+        this.cardStatus = "ACTIVE";
+        this.failCount = 0;
     }
 
     public boolean ejectCard() {
