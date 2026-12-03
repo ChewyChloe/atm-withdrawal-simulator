@@ -17,7 +17,6 @@ import java.util.List;
 public class WithdrawalService {
     public static final String ATM_ID = "ATM-DEMO-01";
     public static final String OPERATOR_BANK_CODE = "DEMO-01";
-    // 企劃書 1.1 將跨行手續費列為 Out of Scope，預設 0；若前端展示需跨行手續費可改為 5L
     public static final long INTERBANK_FEE = 0L;
 
     private final AtmDataStore dataStore;
@@ -25,12 +24,13 @@ public class WithdrawalService {
 
     public enum ValidationStatus {
         OK,
-        ABNORMAL_ACCOUNT,      // BR-04 / UC-01 8a3
-        INVALID_AMOUNT,        // 非正整數或非百元倍數
-        EXCEEDS_DAILY_LIMIT,   // BR-01 / UC-01 8a2
-        INSUFFICIENT_BALANCE,  // UC-01 8a1
-        INSUFFICIENT_ATM_CASH, // BR-05 / UC-01 8a4
-        CARD_NOT_TAKEN         // BR-03 / UC-01 11a1
+        ABNORMAL_ACCOUNT,             // BR-04 / UC-01 8a3
+        INVALID_AMOUNT,               // 非正整數或非百元倍數
+        EXCEEDS_PER_TRANSACTION_LIMIT,// 超過個人／身份單筆提款上限
+        EXCEEDS_DAILY_LIMIT,          // BR-01 / UC-01 8a2
+        INSUFFICIENT_BALANCE,         // UC-01 8a1
+        INSUFFICIENT_ATM_CASH,        // BR-05 / UC-01 8a4
+        CARD_NOT_TAKEN                // BR-03 / UC-01 11a1
     }
 
     public record ValidationResult(
@@ -60,7 +60,6 @@ public class WithdrawalService {
         this.dailyLimitPolicy = dailyLimitPolicy;
     }
 
-    /** 計算手續費（本行 0 元，他行依 INTERBANK_FEE 設定） */
     public long calculateFee(Account account) {
         if (account == null || OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode())) {
             return 0L;
@@ -73,7 +72,7 @@ public class WithdrawalService {
     }
 
     /**
-     * 第一段：提款前置檢核（對齊 Activity Diagram 順序，不改動帳務）
+     * 第一段：提款前置檢核（不改動資料庫）
      */
     public ValidationResult validateWithdrawal(
             Account account, long amount, boolean requestHundredBills, LocalDate today) {
@@ -90,28 +89,33 @@ public class WithdrawalService {
                     "提款金額必須為大於 0 且為 100 的倍數。");
         }
 
-        // 3. 每日限額檢查 (BR-01 / 8a2)
+        // 3. 個人單筆提款上限檢查（依使用者身份／卡片資格設定）
+        if (!account.checkPerTransactionLimit(amount)) {
+            return new ValidationResult(ValidationStatus.EXCEEDS_PER_TRANSACTION_LIMIT, false, false, 0L, List.of(),
+                    "超過本帳戶單筆提款上限：" + account.getPerTransactionLimit() + " 元。");
+        }
+
+        // 4. 每日累計限額檢查 (BR-01 / 8a2)
         if (!dailyLimitPolicy.checkLimit(account, amount, today)) {
             long remaining = dailyLimitPolicy.calculateRemaining(account, today);
             return new ValidationResult(ValidationStatus.EXCEEDS_DAILY_LIMIT, false, false, 0L, List.of(),
                     "超過每日提款限額，今日剩餘額度：" + remaining + " 元。");
         }
 
-        // 4. 帳戶餘額檢查 (8a1)
+        // 5. 帳戶餘額檢查 (8a1)
         long fee = calculateFee(account);
         if (!account.checkBalance(amount + fee)) {
             return new ValidationResult(ValidationStatus.INSUFFICIENT_BALANCE, false, false, fee, List.of(),
                     "帳戶餘額不足。");
         }
 
-        // 5. ATM 現鈔與百鈔兌換檢查 (BR-05 / 8a4 / S-2)
+        // 6. ATM 現鈔與百鈔兌換檢查 (BR-05 / 8a4 / S-2)
         CashDispenser dispenser = dataStore.getCashDispenser();
         if (requestHundredBills) {
             List<CashDispenser.CashNote> smallBillBundle = dispenser.planCashBundle(amount, true);
             if (!smallBillBundle.isEmpty()) {
                 return new ValidationResult(ValidationStatus.OK, true, false, fee, smallBillBundle, "檢核通過（含換百鈔）。");
             }
-            // UC-01 S-2：若百元鈔不足，檢查能否改以一般配鈔出鈔並提示顧客
             List<CashDispenser.CashNote> standardBundle = dispenser.planCashBundle(amount, false);
             if (!standardBundle.isEmpty()) {
                 return new ValidationResult(ValidationStatus.OK, false, true, fee, standardBundle,
@@ -134,7 +138,7 @@ public class WithdrawalService {
     }
 
     /**
-     * 第二段：實際扣款、吐鈔與記錄交易（對應 UC-01 S-3 & S-4，並強制檢查 BR-03 先取卡再吐鈔）
+     * 第二段：實際扣款、扣除機台庫存並寫入資料庫（強制檢查 BR-03 先取卡再吐鈔）
      */
     public synchronized WithdrawalOutcome completeWithdrawal(
             AtmCard card, Account account, long amount,
@@ -158,8 +162,13 @@ public class WithdrawalService {
                     account.getBalance(), "扣款失敗，請重新確認帳戶狀態與餘額。");
         }
 
-        List<CashDispenser.CashNote> dispensedNotes = dataStore.getCashDispenser()
+        CashDispenser dispenser = dataStore.getCashDispenser();
+        List<CashDispenser.CashNote> dispensedNotes = dispenser
                 .dispenseCash(amount, validation.effectiveExchangeHundredBills());
+
+        // 將帳戶餘額、今日累計與提款時間、以及吐鈔機庫存明確更新回 H2 資料庫
+        dataStore.saveAccount(account);
+        dataStore.saveDispenser(dispenser);
 
         String txType = OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode()) ? "WITHDRAWAL" : "INTERBANK_WITHDRAWAL";
         TransactionRecord record = TransactionRecord.createRecord(
@@ -174,21 +183,19 @@ public class WithdrawalService {
                 "SUCCESS",
                 card.getFailCount()
         );
+        TransactionRecord savedRecord = dataStore.addTransactionRecord(record);
 
-        // 寫入交易紀錄並將更新後的帳戶餘額、今日累計與吐鈔機庫存一併存檔到 atm-data.json
-        dataStore.addTransactionRecord(record);
-
-        return new WithdrawalOutcome(true, ValidationStatus.OK, dispensedNotes, record,
+        return new WithdrawalOutcome(true, ValidationStatus.OK, dispensedNotes, savedRecord,
                 account.getBalance(), "交易完成，請取走您的現金。");
     }
 
-    /** 標記收據已列印並更新存檔 (REQ4) */
+    /** 標記收據已列印並更新資料庫中的交易紀錄 (REQ4) */
     public String printReceipt(TransactionRecord record, Account account) {
         if (record == null || account == null) {
             return "";
         }
         String receiptText = record.generateReceipt(account.getBalance());
-        dataStore.save();
+        dataStore.saveTransactionRecord(record);
         return receiptText;
     }
 }
