@@ -1,0 +1,105 @@
+package edu.atm.model;
+
+import java.time.LocalDate;
+
+public class Account {
+    public static final long DEFAULT_DAILY_LIMIT = 20_000L; // BR-01 預設每日限額
+
+    private String accountNumber;
+    private Long customerId;
+    private String bankCode;        // 例如 "DEMO-01"(本行) 或 "DEMO-02"(他行)
+    private String accountStatus;   // "ACTIVE", "FROZEN", "CLOSED"
+    private long balance;
+    private long dailyLimit;
+    private long dailyWithdrawnAmount;
+    private LocalDate lastWithdrawalDate;
+
+    public Account() {}
+
+    public Account(String accountNumber, Long customerId, String bankCode,
+                   String accountStatus, long balance, long dailyLimit,
+                   long dailyWithdrawnAmount, LocalDate lastWithdrawalDate) {
+        this.accountNumber = accountNumber;
+        this.customerId = customerId;
+        this.bankCode = bankCode;
+        this.accountStatus = accountStatus;
+        this.balance = balance;
+        this.dailyLimit = dailyLimit;
+        this.dailyWithdrawnAmount = dailyWithdrawnAmount;
+        this.lastWithdrawalDate = lastWithdrawalDate;
+    }
+
+    /** 檢查帳戶狀態是否正常 (BR-04) */
+    public boolean isStatusNormal() {
+        return "ACTIVE".equalsIgnoreCase(accountStatus);
+    }
+
+    /** 取得「今日」已提領金額（跨日自動視為 0） */
+    public long getEffectiveDailyWithdrawn(LocalDate today) {
+        if (lastWithdrawalDate == null || !lastWithdrawalDate.equals(today)) {
+            return 0L;
+        }
+        return dailyWithdrawnAmount;
+    }
+
+    /** 檢查是否未超過每日提款限額 (BR-01) */
+    public boolean checkDailyLimit(long amount, LocalDate today) {
+        if (amount <= 0) return false;
+        return getEffectiveDailyWithdrawn(today) + amount <= dailyLimit;
+    }
+
+    /** 檢查餘額是否足夠（含手續費） */
+    public boolean checkBalance(long totalAmount) {
+        return totalAmount > 0 && balance >= totalAmount;
+    }
+
+    /** 扣款並更新今日累計提領金額（修正原圖 geductBalance 拼字） */
+    public boolean deductBalance(long withdrawAmount, long fee, LocalDate today) {
+        long totalDebit = withdrawAmount + fee;
+        if (!isStatusNormal() || !checkDailyLimit(withdrawAmount, today) || !checkBalance(totalDebit)) {
+            return false;
+        }
+        long effectiveToday = getEffectiveDailyWithdrawn(today);
+        this.balance -= totalDebit;
+        this.dailyWithdrawnAmount = effectiveToday + withdrawAmount;
+        this.lastWithdrawalDate = today;
+        return true;
+    }
+
+    /** 產生遮罩帳號供收據顯示（如 0000****2026） */
+    public String getMaskedAccountNumber() {
+        if (accountNumber == null || accountNumber.length() < 8) return accountNumber;
+        return accountNumber.substring(0, 4) + "****" + accountNumber.substring(accountNumber.length() - 4);
+    }
+
+    /** 對應 Sequence Diagram (Check Balance) 的 generateBalanceReceipt() */
+    public String generateBalanceReceipt() {
+        return String.format("帳號: %s | 可用餘額: %d TWD | 今日剩餘額度: %d TWD",
+                getMaskedAccountNumber(), balance,
+                Math.max(0L, dailyLimit - getEffectiveDailyWithdrawn(LocalDate.now())));
+    }
+
+    public String getAccountNumber() { return accountNumber; }
+    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
+
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+
+    public String getBankCode() { return bankCode; }
+    public void setBankCode(String bankCode) { this.bankCode = bankCode; }
+
+    public String getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
+
+    public long getBalance() { return balance; }
+    public void setBalance(long balance) { this.balance = balance; }
+
+    public long getDailyLimit() { return dailyLimit; }
+    public void setDailyLimit(long dailyLimit) { this.dailyLimit = dailyLimit; }
+
+    public long getDailyWithdrawnAmount() { return dailyWithdrawnAmount; }
+    public void setDailyWithdrawnAmount(long dailyWithdrawnAmount) { this.dailyWithdrawnAmount = dailyWithdrawnAmount; }
+
+    public LocalDate getLastWithdrawalDate() { return lastWithdrawalDate; }
+    public void setLastWithdrawalDate(LocalDate lastWithdrawalDate) { this.lastWithdrawalDate = lastWithdrawalDate; }
+}
