@@ -35,7 +35,7 @@ public class AuthenticationService {
         this.dataStore = dataStore;
     }
 
-    /** 驗證卡片與 PIN，並自動處理錯誤次數累計與鎖卡 */
+    /** 驗證卡片與 PIN，並將錯誤次數與鎖卡狀態持久化至資料庫 */
     public AuthResult verifyPassword(String cardId, String rawPin) {
         AtmCard card = dataStore.findCardById(cardId).orElse(null);
         if (card == null) {
@@ -48,18 +48,18 @@ public class AuthenticationService {
 
         if (card.verifyPin(rawPin)) {
             card.resetFailCount();
-            dataStore.save();
+            card = dataStore.saveCard(card);
             Account account = dataStore.findAccountByNumber(card.getAccountNumber()).orElse(null);
             return new AuthResult(AuthStatus.SUCCESS, card, account, MAX_FAIL_COUNT, "驗證成功。");
         }
 
-        // PIN 錯誤：累計次數並存檔 (UC-01 4a1 / 4a2)
+        // PIN 錯誤：累計次數並寫回資料庫 (UC-01 4a1 / 4a2)
         card.incrementFailCount();
         int remaining = Math.max(0, MAX_FAIL_COUNT - card.getFailCount());
 
         if (card.getFailCount() >= MAX_FAIL_COUNT) {
             card.lockCard();
-            // 依 REQ5 紀錄驗證失敗與失敗次數
+            card = dataStore.saveCard(card);
             TransactionRecord failRecord = TransactionRecord.createRecord(
                     dataStore.nextTransactionId(),
                     ATM_ID,
@@ -76,7 +76,7 @@ public class AuthenticationService {
             return new AuthResult(AuthStatus.CARD_LOCKED, card, null, 0, "密碼錯誤已達上限，卡片已鎖定並退卡。");
         }
 
-        dataStore.save();
+        card = dataStore.saveCard(card);
         return new AuthResult(
                 AuthStatus.INVALID_PIN,
                 card,
