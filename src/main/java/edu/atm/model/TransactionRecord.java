@@ -1,5 +1,11 @@
 package edu.atm.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -26,8 +32,14 @@ public class TransactionRecord {
     @Column(nullable = false, length = 32)
     private String cardNumber;
 
-    @Column(nullable = false, length = 32)
+    @Column(name = "account_number", nullable = false, length = 32)
     private String accountNumber;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_number", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_tx_records_account"))
+    private Account account;
 
     @Column(nullable = false)
     private LocalDateTime transactionTime;
