@@ -5,9 +5,15 @@ import edu.atm.model.AtmCard;
 import edu.atm.model.CashDispenser;
 import edu.atm.model.TransactionRecord;
 import edu.atm.repository.AtmDataStore;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.List;
 
 /**
@@ -21,6 +27,21 @@ public class WithdrawalService {
 
     private final AtmDataStore dataStore;
     private final DailyLimitPolicy dailyLimitPolicy;
+    private TransactionTemplate transactions;
+
+    @Autowired
+    void configureTransactions(PlatformTransactionManager manager) {
+        transactions = new TransactionTemplate(manager);
+    }
+
+    private <T> T inTransaction(Supplier<T> operation) {
+        return transactions == null ? operation.get() : transactions.execute(status -> operation.get());
+    }
+
+    record PreparedWithdrawal(ValidationResult validation, TransactionRecord record,
+                              LocalDate debitDate, LocalDate previousDate, long previousDailyAmount,
+                              LocalDateTime previousWithdrawalTime, LocalDateTime debitTime) {}
+
 
     public enum ValidationStatus {
         OK,
@@ -137,56 +158,112 @@ public class WithdrawalService {
         return completeWithdrawal(card, account, amount, requestHundredBills, cardConfirmedTaken, LocalDate.now());
     }
 
-    /**
-     * 第二段：實際扣款、扣除機台庫存並寫入資料庫（強制檢查 BR-03 先取卡再吐鈔）
-     */
+    /** Compatibility entry point for callers that already confirmed collection. */
     public synchronized WithdrawalOutcome completeWithdrawal(
             AtmCard card, Account account, long amount,
             boolean requestHundredBills, boolean cardConfirmedTaken, LocalDate today) {
-
         if (!cardConfirmedTaken) {
             return new WithdrawalOutcome(false, ValidationStatus.CARD_NOT_TAKEN, List.of(), null,
                     account != null ? account.getBalance() : 0L,
-                    "依安全規範（BR-03），必須先退卡並確認取卡後才能吐鈔。");
+                    "必須先退卡並確認取卡後才能吐鈔。");
         }
-
-        ValidationResult validation = validateWithdrawal(account, amount, requestHundredBills, today);
-        if (!validation.isValid()) {
-            return new WithdrawalOutcome(false, validation.status(), List.of(), null,
-                    account != null ? account.getBalance() : 0L, validation.message());
+        var prepared = prepareWithdrawal(card, account, amount, requestHundredBills, today);
+        if (prepared.record() == null) {
+            return new WithdrawalOutcome(false, prepared.validation().status(), List.of(), null,
+                    account != null ? account.getBalance() : 0L, prepared.validation().message());
         }
+        return dispensePrepared(prepared);
+    }
 
-        boolean deducted = account.deductBalance(amount, validation.fee(), today);
-        if (!deducted) {
-            return new WithdrawalOutcome(false, ValidationStatus.INSUFFICIENT_BALANCE, List.of(), null,
-                    account.getBalance(), "扣款失敗，請重新確認帳戶狀態與餘額。");
+    /** Debit and create a pending record before the session ejects the card. */
+    synchronized PreparedWithdrawal prepareWithdrawal(AtmCard card, Account account, long amount,
+                                                       boolean exchange, LocalDate today) {
+        return inTransaction(() -> {
+            Account stored = account == null ? null : dataStore.findAccountByNumber(account.getAccountNumber()).orElse(null);
+            var check = validateWithdrawal(stored, amount, exchange, today);
+            if (!check.isValid()) return new PreparedWithdrawal(check, null, today, null, 0, null, null);
+
+            var previousDate = stored.getLastWithdrawalDate();
+            var previousTime = stored.getLastWithdrawalTime();
+            long previousDailyAmount = stored.getDailyWithdrawnAmount();
+            if (!stored.deductBalance(amount, check.fee(), today)) {
+                var rejected = new ValidationResult(ValidationStatus.INSUFFICIENT_BALANCE, false,
+                        false, check.fee(), List.of(), "扣款失敗，請重新確認帳戶狀態與餘額。");
+                return new PreparedWithdrawal(rejected, null, today, null, 0, null, null);
+            }
+            // Match H2 TIMESTAMP precision so the saved debit can be compared during reversal.
+            var debitTime = stored.getLastWithdrawalTime().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+            stored.setLastWithdrawalTime(debitTime);
+            var txType = OPERATOR_BANK_CODE.equalsIgnoreCase(stored.getBankCode()) ? "WITHDRAWAL" : "INTERBANK_WITHDRAWAL";
+            var record = TransactionRecord.createRecord(dataStore.nextTransactionId(), ATM_ID, card.getCardNumber(),
+                    stored.getAccountNumber(), amount, check.fee(), txType, check.effectiveExchangeHundredBills(),
+                    "PENDING", card.getFailCount());
+            dataStore.saveAccount(stored);
+            record = dataStore.addTransactionRecord(record);
+            return new PreparedWithdrawal(check, record, today, previousDate, previousDailyAmount, previousTime, debitTime);
+        });
+    }
+
+    /** The session calls this only after it accepted takeCard. */
+    synchronized WithdrawalOutcome dispensePrepared(PreparedWithdrawal prepared) {
+        return inTransaction(() -> {
+            var record = pendingRecord(prepared);
+            if (record == null) {
+                return new WithdrawalOutcome(false, ValidationStatus.CARD_NOT_TAKEN, List.of(), null, 0,
+                        "本次提款已結束。");
+            }
+            var account = dataStore.findAccountByNumber(record.getAccountNumber()).orElseThrow();
+            var dispenser = dataStore.getCashDispenser();
+            var notes = dispenser.dispenseCash(record.getAmount(), prepared.validation().effectiveExchangeHundredBills());
+            if (notes.isEmpty()) {
+                reverseBeforeDispense(prepared, record, account);
+                return new WithdrawalOutcome(false, ValidationStatus.INSUFFICIENT_ATM_CASH, List.of(), record,
+                        account.getBalance(), "ATM 無法吐鈔，本次扣款已退回。");
+            }
+            dataStore.saveDispenser(dispenser);
+            record.setResult("SUCCESS");
+            dataStore.saveTransactionRecord(record);
+            return new WithdrawalOutcome(true, ValidationStatus.OK, notes, record,
+                    account.getBalance(), "交易完成，請取走您的現金。");
+        });
+    }
+
+    synchronized void cancelBeforeDispense(PreparedWithdrawal prepared) {
+        if (prepared == null) return;
+        inTransaction(() -> {
+            var record = pendingRecord(prepared);
+            if (record != null) {
+                var account = dataStore.findAccountByNumber(record.getAccountNumber()).orElseThrow();
+                reverseBeforeDispense(prepared, record, account);
+            }
+            return null;
+        });
+    }
+
+    private TransactionRecord pendingRecord(PreparedWithdrawal prepared) {
+        var original = prepared.record();
+        return dataStore.findTransactionById(original.getTransactionId())
+                .filter(record -> original.getReference().equals(record.getReference()) && "PENDING".equals(record.getResult()))
+                .orElse(null);
+    }
+
+    private void reverseBeforeDispense(PreparedWithdrawal prepared, TransactionRecord record, Account account) {
+        account.setBalance(account.getBalance() + record.getAmount() + record.getFee());
+        if (Objects.equals(account.getLastWithdrawalDate(), prepared.debitDate())) {
+            // Restore the previous history only when no later withdrawal advanced it.
+            if (Objects.equals(account.getLastWithdrawalTime(), prepared.debitTime())
+                    && account.getDailyWithdrawnAmount() == record.getAmount()
+                        + (Objects.equals(prepared.previousDate(), prepared.debitDate()) ? prepared.previousDailyAmount() : 0)) {
+                account.setDailyWithdrawnAmount(prepared.previousDailyAmount());
+                account.setLastWithdrawalDate(prepared.previousDate());
+                account.setLastWithdrawalTime(prepared.previousWithdrawalTime());
+            } else {
+                account.setDailyWithdrawnAmount(account.getDailyWithdrawnAmount() - record.getAmount());
+            }
         }
-
-        CashDispenser dispenser = dataStore.getCashDispenser();
-        List<CashDispenser.CashNote> dispensedNotes = dispenser
-                .dispenseCash(amount, validation.effectiveExchangeHundredBills());
-
-        // 將帳戶餘額、今日累計與提款時間、以及吐鈔機庫存明確更新回 H2 資料庫
         dataStore.saveAccount(account);
-        dataStore.saveDispenser(dispenser);
-
-        String txType = OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode()) ? "WITHDRAWAL" : "INTERBANK_WITHDRAWAL";
-        TransactionRecord record = TransactionRecord.createRecord(
-                dataStore.nextTransactionId(),
-                ATM_ID,
-                card.getCardNumber(),
-                account.getAccountNumber(),
-                amount,
-                validation.fee(),
-                txType,
-                validation.effectiveExchangeHundredBills(),
-                "SUCCESS",
-                card.getFailCount()
-        );
-        TransactionRecord savedRecord = dataStore.addTransactionRecord(record);
-
-        return new WithdrawalOutcome(true, ValidationStatus.OK, dispensedNotes, savedRecord,
-                account.getBalance(), "交易完成，請取走您的現金。");
+        record.setResult("FAILED");
+        dataStore.saveTransactionRecord(record);
     }
 
     /** 標記收據已列印並更新資料庫中的交易紀錄 (REQ4) */

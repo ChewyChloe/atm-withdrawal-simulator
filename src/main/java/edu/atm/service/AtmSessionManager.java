@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * 協調單次 ATM 操作的工作階段（對應 ATMUserInterface、State-Chart 與 Sequence Diagram）
  */
-public class AtmSessionManager {
+public class AtmSessionManager implements jakarta.servlet.http.HttpSessionBindingListener {
     private static final long[] QUICK_AMOUNTS = {1000L, 2000L, 3000L, 5000L, 10000L, 20000L};
     private static final int CARD_TIMEOUT_SECONDS = 36;
     private static final long PROCESS_MILLIS = 1200L;
@@ -46,6 +46,7 @@ public class AtmSessionManager {
     private boolean paperReady;
 
     private List<MockScreenSession.Banknote> dispensedNotes = List.of();
+    private WithdrawalService.PreparedWithdrawal preparedWithdrawal;
     private TransactionRecord lastTransactionRecord;
     private Instant transactionTime;
     private String transactionReference;
@@ -81,7 +82,7 @@ public class AtmSessionManager {
         }
 
         if ("card".equals(screen) && now >= deadline) {
-            // UC-01 11a1：逾時未取卡 -> 不扣款、不吐鈔、結束交易
+            // 未取卡不吐鈔，結束時退回尚未出鈔的扣款。
             open("cardTimeout", AtmState.SESSION_ENDED);
         } else if (now >= deadline) {
             if (List.of("cancelled", "failure", "locked").contains(screen)) {
@@ -312,54 +313,48 @@ public class AtmSessionManager {
             return;
         }
 
-        WithdrawalService.ValidationResult check =
-                withdrawalService.validateWithdrawal(currentAccount, amount, exchangeThousand, today());
-        this.lastMessage = check.message();
-
-        if (check.isValid()) {
-            this.lastMessage = null;
-            this.exchangeThousand = check.effectiveExchangeHundredBills();
-            this.withdrawalReady = true;
-            this.receiptCardId = this.cardId;
-            // BR-03：先退卡，等待使用者取卡後才真正扣款吐鈔
-            open("card", AtmState.EJECTING_CARD);
-        } else {
+        var prepared = withdrawalService.prepareWithdrawal(currentCard, currentAccount, amount, exchangeThousand, today());
+        if (prepared.record() == null) {
+            lastMessage = prepared.validation().message();
             open("failure", AtmState.EJECTING_ERROR);
+            return;
         }
+        preparedWithdrawal = prepared;
+        lastTransactionRecord = prepared.record();
+        transactionTime = prepared.record().getTransactionTime().atZone(clock.getZone()).toInstant();
+        transactionReference = prepared.record().getReference();
+        lastMessage = null;
+        exchangeThousand = prepared.validation().effectiveExchangeHundredBills();
+        withdrawalReady = true;
+        receiptCardId = cardId;
+        open("card", AtmState.EJECTING_CARD);
     }
 
     private void handleTakeCard() {
         if (!"card".equals(screen)) return;
+        if (currentCard != null) currentCard.ejectCard();
+        cardId = null;
 
-        if (currentCard != null) {
-            currentCard.ejectCard();
-        }
-        AtmCard takenCard = this.currentCard;
-        this.cardId = null;
-
-        if (withdrawalReady && takenCard != null && currentAccount != null && amount != null) {
-            // BR-03 已確認取卡：正式執行扣款、吐鈔與交易紀錄存檔
-            state = AtmState.PROCESSING_TRANSACTION;
-            WithdrawalService.WithdrawalOutcome outcome = withdrawalService.completeWithdrawal(
-                    takenCard, currentAccount, amount, exchangeThousand, true, today());
-            this.lastMessage = outcome.message();
-
-            if (outcome.success()) {
-                this.lastMessage = null;
-                this.dispensedNotes = outcome.dispensedNotes().stream()
-                        .map(note -> new MockScreenSession.Banknote(note.denomination(), note.count()))
-                        .toList();
-                this.lastTransactionRecord = outcome.record();
-                this.transactionTime = clock.instant();
-                this.transactionReference = outcome.record().getReference();
-                this.lastBalanceAfterTx = outcome.remainingBalance();
-                open("cash", AtmState.DISPENSING_AND_RECEIPT);
-            } else {
-                open("failure", AtmState.EJECTING_ERROR);
-            }
-        } else {
+        if (preparedWithdrawal == null) {
             open("complete", AtmState.SESSION_ENDED);
+            return;
         }
+
+        state = AtmState.PROCESSING_TRANSACTION;
+        var outcome = withdrawalService.dispensePrepared(preparedWithdrawal);
+        preparedWithdrawal = null;
+        if (!outcome.success()) {
+            lastMessage = outcome.message();
+            open("failure", AtmState.EJECTING_ERROR);
+            return;
+        }
+        lastMessage = null;
+        dispensedNotes = outcome.dispensedNotes().stream()
+                .map(note -> new MockScreenSession.Banknote(note.denomination(), note.count()))
+                .toList();
+        lastTransactionRecord = outcome.record();
+        lastBalanceAfterTx = outcome.remainingBalance();
+        open("cash", AtmState.DISPENSING_AND_RECEIPT);
     }
 
     private void markReceiptPrinted() {
@@ -401,7 +396,14 @@ public class AtmSessionManager {
         );
     }
 
+    @Override
+    public synchronized void valueUnbound(jakarta.servlet.http.HttpSessionBindingEvent event) {
+        clearWithdrawal();
+    }
+
     private void clearWithdrawal() {
+        withdrawalService.cancelBeforeDispense(preparedWithdrawal);
+        preparedWithdrawal = null;
         balanceInquiry = null;
         paperReady = false;
         withdrawalReady = false;

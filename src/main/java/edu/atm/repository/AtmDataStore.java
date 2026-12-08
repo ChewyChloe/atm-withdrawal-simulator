@@ -228,6 +228,11 @@ public class AtmDataStore {
         return record;
     }
 
+    public synchronized Optional<TransactionRecord> findTransactionById(Long id) {
+        if (jpaMode) return transactionRepo.findById(id);
+        return data.getTransactionRecords().stream().filter(record -> id.equals(record.getTransactionId())).findFirst();
+    }
+
     public synchronized List<TransactionRecord> getTransactionRecords() {
         if (jpaMode) return transactionRepo.findAll();
         return List.copyOf(data.getTransactionRecords());

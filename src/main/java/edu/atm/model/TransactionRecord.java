@@ -54,7 +54,7 @@ public class TransactionRecord {
     private boolean receiptPrinted;
 
     @Column(nullable = false, length = 32)
-    private String result;                 // "SUCCESS", "CARD_LOCKED", "FAILED"
+    private String result;                 // "PENDING", "SUCCESS", "CARD_LOCKED", "FAILED"
 
     private int failedAttemptCount;
 

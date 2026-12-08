@@ -80,7 +80,7 @@
 | `transaction_type` | `VARCHAR(32)` | `NOT NULL` | `WITHDRAWAL`、`INTERBANK_WITHDRAWAL`、`BALANCE_INQUIRY`、`AUTH_FAILED` |
 | `exchange_hundred_bills` | `BOOLEAN` | `NOT NULL` | 是否執行換百鈔 |
 | `receipt_printed` | `BOOLEAN` | `NOT NULL` | 是否列印收據 |
-| `result` | `VARCHAR(32)` | `NOT NULL` | `SUCCESS`、`CARD_LOCKED`、`FAILED` |
+| `result` | `VARCHAR(32)` | `NOT NULL` | `PENDING`、`SUCCESS`、`CARD_LOCKED`、`FAILED` |
 | `failed_attempt_count` | `INT` | `NOT NULL` | 該筆事件發生時之密碼錯誤次數 |
 
 ---
@@ -93,9 +93,9 @@
 2. **使用者資格、個人單筆上限與單日 20,000 限額（`Account` + `DailyLimitPolicy` + `WithdrawalService`）**
    * 提款前置檢核依固定順序執行：**帳戶狀態（僅 `ACTIVE` 可領） $\rightarrow$ 金額為正整數且 100 倍數 $\rightarrow$ 個人單筆上限（`per_transaction_limit`） $\rightarrow$ 單日累計上限（`daily_limit`，預設 20,000） $\rightarrow$ 帳戶餘額 $\rightarrow$ ATM 機台鈔票庫存與百鈔降級判斷**。
    * 跨日判斷由 `getEffectiveDailyWithdrawn(LocalDate today)` 處理：若 `last_withdrawal_date` 為空或不等於今日，當日已提領金額自動視為 `0`。
-3. **先取卡再扣款與資料同步持久化（`AtmSessionManager` + `WithdrawalService`）**
-   * 檢核通過後先進入退卡階段，待確認取卡（`cardConfirmedTaken == true`）才執行扣款與吐鈔；若取卡逾時則完全不改動資料庫。
-   * 交易成立後，同步寫回 `accounts`（更新 `balance`、`daily_withdrawn_amount`、`last_withdrawal_date`、`last_withdrawal_time`）、`cash_dispensers`（扣除對應千鈔與百鈔張數）並於 `transaction_records` 寫入交易紀錄；顧客選擇列印收據時再更新該筆紀錄之 `receipt_printed = true`。
+3. **退卡前扣款與建檔，取卡後吐鈔（`AtmSessionManager` + `WithdrawalService`）**
+   * 檢核通過後先更新帳戶並建立 `PENDING` 交易紀錄，再退卡。確認取卡後才扣除鈔票庫存並將交易標記為 `SUCCESS`。未取卡逾時或出鈔前發現無法配鈔時，退回本次扣款並將原交易標記為 `FAILED`。
+   * 顧客選擇列印收據時，更新同一筆交易的 `receipt_printed = true`。
 
 ---
 
