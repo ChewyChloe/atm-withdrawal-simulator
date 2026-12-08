@@ -77,10 +77,10 @@
 | `transaction_time` | `TIMESTAMP` | `NOT NULL` | 交易建立時間 |
 | `amount` | `BIGINT` | `NOT NULL` | 交易金額 |
 | `fee` | `BIGINT` | `NOT NULL` | 手續費 |
-| `transaction_type` | `VARCHAR(32)` | `NOT NULL` | `WITHDRAWAL`、`INTERBANK_WITHDRAWAL`、`BALANCE_INQUIRY`、`AUTH_FAILED` |
+| `transaction_type` | `VARCHAR(32)` | `NOT NULL` | `WITHDRAWAL`（BR-06 不區分跨行；BR-07 僅提款建立紀錄） |
 | `exchange_hundred_bills` | `BOOLEAN` | `NOT NULL` | 是否執行換百鈔 |
 | `receipt_printed` | `BOOLEAN` | `NOT NULL` | 是否列印收據 |
-| `result` | `VARCHAR(32)` | `NOT NULL` | `PENDING`、`SUCCESS`、`CARD_LOCKED`、`FAILED` |
+| `result` | `VARCHAR(32)` | `NOT NULL` | `PENDING`、`SUCCESS`、`FAILED` |
 | `failed_attempt_count` | `INT` | `NOT NULL` | 該筆事件發生時之密碼錯誤次數 |
 
 ---
@@ -89,7 +89,7 @@
 
 1. **密碼保護與錯誤鎖卡（`AuthenticationService` + `AtmCard`）**
    * 卡片建立或呼叫 `changePin()` 時，PIN 一律經 SHA-256 轉為 64 字元十六進位雜湊值寫入 `atm_cards.pin_hash`。
-   * 每次驗證錯誤即累加 `fail_count` 並立即呼叫 `saveCard()` 持久化；連續錯誤達 3 次自動將 `card_status` 更新為 `LOCKED`，並於 `transaction_records` 新增一筆 `AUTH_FAILED / CARD_LOCKED` 紀錄。驗證成功則將 `fail_count` 歸零並存檔。
+   * 每次驗證錯誤即累加 `fail_count` 並立即呼叫 `saveCard()` 持久化；連續錯誤達 3 次自動將 `card_status` 更新為 `LOCKED`；依 BR-07 不新增交易紀錄。驗證成功則將 `fail_count` 歸零並存檔。
 2. **使用者資格、個人單筆上限與單日 20,000 限額（`Account` + `DailyLimitPolicy` + `WithdrawalService`）**
    * 提款前置檢核依固定順序執行：**帳戶狀態（僅 `ACTIVE` 可領） $\rightarrow$ 金額為正整數且 100 倍數 $\rightarrow$ 個人單筆上限（`per_transaction_limit`） $\rightarrow$ 單日累計上限（`daily_limit`，預設 20,000） $\rightarrow$ 帳戶餘額 $\rightarrow$ ATM 機台鈔票庫存與百鈔降級判斷**。
    * 跨日判斷由 `getEffectiveDailyWithdrawn(LocalDate today)` 處理：若 `last_withdrawal_date` 為空或不等於今日，當日已提領金額自動視為 `0`。

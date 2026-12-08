@@ -66,7 +66,7 @@ public final class MockScreenSession {
         boolean ownCard = "soil".equals(receiptCardId);
         return new ReceiptDetails(
                 "ATM-DEMO-01", "吃土銀行展示點", "DEMO-01", ownCard ? "DEMO-01" : "DEMO-02",
-                ownCard ? "0000****2026" : "0000****2027", ownCard ? "提款" : "跨行提款",
+                ownCard ? "0000****2026" : "0000****2027", "提款",
                 transactionReference, "交易成功（展示）", MockSettings.BALANCE
         );
     }

@@ -23,7 +23,6 @@ import java.util.List;
 public class WithdrawalService {
     public static final String ATM_ID = "ATM-DEMO-01";
     public static final String OPERATOR_BANK_CODE = "DEMO-01";
-    public static final long INTERBANK_FEE = 0L;
 
     private final AtmDataStore dataStore;
     private final DailyLimitPolicy dailyLimitPolicy;
@@ -81,11 +80,9 @@ public class WithdrawalService {
         this.dailyLimitPolicy = dailyLimitPolicy;
     }
 
+    /** BR-06：不區分跨行與本行交易，提款一律不收手續費。 */
     public long calculateFee(Account account) {
-        if (account == null || OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode())) {
-            return 0L;
-        }
-        return INTERBANK_FEE;
+        return 0L;
     }
 
     public ValidationResult validateWithdrawal(Account account, long amount, boolean requestHundredBills) {
@@ -194,9 +191,8 @@ public class WithdrawalService {
             // Match H2 TIMESTAMP precision so the saved debit can be compared during reversal.
             var debitTime = stored.getLastWithdrawalTime().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
             stored.setLastWithdrawalTime(debitTime);
-            var txType = OPERATOR_BANK_CODE.equalsIgnoreCase(stored.getBankCode()) ? "WITHDRAWAL" : "INTERBANK_WITHDRAWAL";
             var record = TransactionRecord.createRecord(dataStore.nextTransactionId(), ATM_ID, card.getCardNumber(),
-                    stored.getAccountNumber(), amount, check.fee(), txType, check.effectiveExchangeHundredBills(),
+                    stored.getAccountNumber(), amount, check.fee(), "WITHDRAWAL", check.effectiveExchangeHundredBills(),
                     "PENDING", card.getFailCount());
             dataStore.saveAccount(stored);
             record = dataStore.addTransactionRecord(record);

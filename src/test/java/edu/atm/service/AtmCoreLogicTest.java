@@ -75,7 +75,7 @@ class AtmCoreLogicTest {
     }
 
     @Test
-    void br02_wrongPinThreeTimesShouldLockCardAndLogAttempt() {
+    void br02_wrongPinThreeTimesShouldLockCardWithoutTransactionRecord() {
         var fail1 = authService.verifyPassword("soil", "0000");
         assertEquals(AuthenticationService.AuthStatus.INVALID_PIN, fail1.status());
         assertEquals(2, fail1.remainingAttempts());
@@ -87,8 +87,8 @@ class AtmCoreLogicTest {
         var fail3 = authService.verifyPassword("soil", "9999");
         assertEquals(AuthenticationService.AuthStatus.CARD_LOCKED, fail3.status());
         assertTrue(dataStore.findCardById("soil").orElseThrow().isLocked());
-        assertEquals(1, dataStore.getTransactionRecords().size());
-        assertEquals("CARD_LOCKED", dataStore.getTransactionRecords().get(0).getResult());
+        // BR-07：鎖卡沒有帳務變動，不建立 TransactionRecord
+        assertTrue(dataStore.getTransactionRecords().isEmpty());
 
         // 鎖卡後就算輸入正確 PIN 也不能登入
         var afterLock = authService.verifyPassword("soil", "1234");

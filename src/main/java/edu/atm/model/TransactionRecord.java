@@ -48,13 +48,13 @@ public class TransactionRecord {
     private long fee;
 
     @Column(nullable = false, length = 32)
-    private String transactionType;        // "WITHDRAWAL", "INTERBANK_WITHDRAWAL", "BALANCE_INQUIRY", "AUTH_FAILED"
+    private String transactionType;        // BR-06 / BR-07：僅提款建立紀錄，固定為 "WITHDRAWAL"
 
     private boolean exchangeHundredBills;
     private boolean receiptPrinted;
 
     @Column(nullable = false, length = 32)
-    private String result;                 // "PENDING", "SUCCESS", "CARD_LOCKED", "FAILED"
+    private String result;                 // "PENDING", "SUCCESS", "FAILED"
 
     private int failedAttemptCount;
 

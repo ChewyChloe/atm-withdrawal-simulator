@@ -381,7 +381,6 @@ public class AtmSessionManager implements jakarta.servlet.http.HttpSessionBindin
             return null;
         }
         String issuerCode = currentAccount != null ? currentAccount.getBankCode() : "DEMO-01";
-        boolean ownCard = WithdrawalService.OPERATOR_BANK_CODE.equalsIgnoreCase(issuerCode);
         String maskedAcc = currentAccount != null ? currentAccount.getMaskedAccountNumber() : "0000****0000";
         return new MockScreenSession.ReceiptDetails(
                 WithdrawalService.ATM_ID,
@@ -389,7 +388,7 @@ public class AtmSessionManager implements jakarta.servlet.http.HttpSessionBindin
                 WithdrawalService.OPERATOR_BANK_CODE,
                 issuerCode,
                 balanceInquiry != null ? balanceInquiry.maskedAccount() : maskedAcc,
-                balanceInquiry != null ? "餘額查詢" : ownCard ? "提款" : "跨行提款",
+                balanceInquiry != null ? "餘額查詢" : "提款",
                 transactionReference,
                 "交易成功",
                 balanceInquiry != null ? balanceInquiry.balance() : lastBalanceAfterTx

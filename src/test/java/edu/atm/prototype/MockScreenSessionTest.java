@@ -91,7 +91,7 @@ class MockScreenSessionTest {
         assertEquals("receipt", mock.action("takeCash", null).screen());
         var receipt = mock.action("printReceipt", null);
         assertEquals("printingReceipt", receipt.screen());
-        assertEquals(5L, receipt.fee());
+        assertEquals(0L, receipt.fee());
         assertEquals(clock.instant(), receipt.transactionTime());
         assertEquals("DEMO-02", receipt.receiptDetails().issuerBankCode());
         assertEquals("0000****2027", receipt.receiptDetails().maskedAccount());

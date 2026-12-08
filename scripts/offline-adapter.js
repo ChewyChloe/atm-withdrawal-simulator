@@ -104,11 +104,11 @@ async function request(path, event) {
   const cashBundle = demo.screen === "cash" ? planCashBundle() : [];
   const hasReceipt = paperReady || ["receipt","printingReceipt"].includes(demo.screen);
   const own = receiptCardId === "soil";
-  const fee = hasReceipt && !balanceInquiry ? ({soil:0,ridge:5}[receiptCardId] ?? null) : null;
+  const fee = hasReceipt && !balanceInquiry ? ({soil:0,ridge:0}[receiptCardId] ?? null) : null;
   const receiptDetails = hasReceipt ? {
     terminalId:"ATM-DEMO-01",location:"吃土銀行展示點",operatorBankCode:"DEMO-01",
     issuerBankCode:own ? "DEMO-01" : "DEMO-02", maskedAccount:own ? "0000****2026" : "0000****2027",
-    transactionType:balanceInquiry ? "餘額查詢" : own ? "提款" : "跨行提款", reference, result:"交易成功（展示）", availableBalance:balanceInquiry ? 50000 : 50000 - demo.amount - fee
+    transactionType:balanceInquiry ? "餘額查詢" : "提款", reference, result:"交易成功（展示）", availableBalance:balanceInquiry ? 50000 : 50000 - demo.amount - fee
   } : null;
   return {...demo,balanceInquiry,paperReady,cashBundle,fee,receiptDetails,canExchangeThousand:demo.screen === "confirm" && canExchangeThousand(),remainingSeconds:demo.screen === "card" ? Math.ceil((deadline-Date.now())/1000) : 0};
 }

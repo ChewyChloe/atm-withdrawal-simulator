@@ -2,7 +2,6 @@ package edu.atm.service;
 
 import edu.atm.model.Account;
 import edu.atm.model.AtmCard;
-import edu.atm.model.TransactionRecord;
 import edu.atm.repository.AtmDataStore;
 import org.springframework.stereotype.Service;
 
@@ -59,20 +58,8 @@ public class AuthenticationService {
 
         if (card.getFailCount() >= MAX_FAIL_COUNT) {
             card.lockCard();
+            // BR-07：鎖卡沒有帳務變動，不建立 TransactionRecord
             card = dataStore.saveCard(card);
-            TransactionRecord failRecord = TransactionRecord.createRecord(
-                    dataStore.nextTransactionId(),
-                    ATM_ID,
-                    card.getCardNumber(),
-                    card.getAccountNumber(),
-                    0L,
-                    0L,
-                    "AUTH_FAILED",
-                    false,
-                    "CARD_LOCKED",
-                    card.getFailCount()
-            );
-            dataStore.addTransactionRecord(failRecord);
             return new AuthResult(AuthStatus.CARD_LOCKED, card, null, 0, "密碼錯誤已達上限，卡片已鎖定並退卡。");
         }
 
