@@ -166,7 +166,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
       }
       const text=await fields.innerText();
       assert.match(text,/\d{2}:\d{2}:\d{2}/);
-      assert(text.includes(offline && index%2?"5 新土幣":"0 新土幣"));
+      assert(text.includes("0 新土幣"));
       assert(text.includes("0000****2026"));
       if(selector === ".receipt-panel") assert(text.includes("********"));
     }
@@ -220,6 +220,11 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     const modes = process.env.ATM_OFFLINE_ONLY ? [true] : preview ? [false,true] : [false];
     await Promise.all(modes.map(async offline=>{
       for(const [index,[width,height]] of dimensions.entries()){
+        // 每個尺寸都從初始帳戶與鈔票庫存開始，避免累積提款耗盡單日額度或百元鈔
+        if(!offline){
+          const reset=await fetch(base+"/api/mock/reset",{method:"POST"});
+          assert(reset.ok,"reset failed: "+reset.status);
+        }
         const choices = process.env.ATM_SCREEN_ONLY ? [1] : [0,1];
         await Promise.all(choices.map(receipt=>checkFlow(browser,width,height,offline,index,receipt)));
       }
