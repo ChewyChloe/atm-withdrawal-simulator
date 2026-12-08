@@ -2,14 +2,14 @@
 const executionMode = "離線 UI 測試模式";
 let demo = {screen:"standby", amount:null, balance:null, cardId:null, quickAmounts:[1000,2000,3000,5000,10000,20000]};
 let deadline = 0;
-let failures = 0;
+const failures = new Map();
 let exchangeThousand = false;
 let receiptCardId = null;
 let reference = null;
 const canExchangeThousand = () => demo.amount >= 1000 && demo.amount % 100 === 0;
 function demoOpen(screen) {
   demo.screen = screen;
-  if (["standby","complete","cancelled","timeout","failure"].includes(screen)) {
+  if (["standby","complete","cancelled","timeout","cardTimeout","failure"].includes(screen)) {
     Object.assign(demo,{amount:null,transactionTime:null,withdrawalReady:false});
     exchangeThousand = false;
     receiptCardId = null;
@@ -18,7 +18,7 @@ function demoOpen(screen) {
   demo.balance = null;
   deadline = Date.now() + ({processing:1200,card:36000}[screen] ?? 4500);
   if (screen === "standby") {
-    failures = 0;
+    demo.message = null;
     Object.assign(demo,{amount:null,cardId:null,transactionTime:null});
   }
 }
@@ -30,20 +30,19 @@ function planCashBundle() {
 async function request(path, event) {
   const allowed = {
     standby:{start:"insert"}, insert:{insert:"pin",cancel:"cancelled"},
-    pin:{cancel:"cancelled"}, pinError:{retryPin:"pin",cancel:"cancelled"},
+    pin:{cancel:"cancelled"},
     menu:{withdraw:"quick",cancel:"cancelled"},
     quick:{custom:"amount",back:"menu",cancel:"cancelled"},
     amount:{back:"menu",cancel:"cancelled"},
     insufficient:{retryAmount:"amount",cancel:"cancelled"},
     confirm:{submit:"processing",submitSmallNotes:"processing",back:"menu",cancel:"cancelled"},
-    cash:{takeCash:"receiptPrompt"},
-    receiptPrompt:{services:"complete",receipt:"receipt",printReceipt:"printingReceipt"},
-    receipt:{services:"complete"}, printingReceipt:{takeReceipt:"complete"},
+    cash:{takeCash:"receipt"},
+    receipt:{skipPrint:"complete",printReceipt:"printingReceipt"}, printingReceipt:{takeReceipt:"complete"},
     card:{takeCard:demo.withdrawalReady ? "cash" : "complete"},
   };
   if (Date.now() >= deadline) {
     const automatic = {processing:planCashBundle().length ? "card" : "failure",locked:"card",failure:"card",cancelled:demo.cardId ? "card" : "standby",
-      card:"timeout",complete:"standby",timeout:"standby"};
+      card:"cardTimeout",complete:"standby",timeout:"standby",cardTimeout:"standby"};
     if (automatic[demo.screen]) {
       if (demo.screen === "processing" && automatic.processing === "card") {
         demo.withdrawalReady = true;
@@ -58,10 +57,24 @@ async function request(path, event) {
       // 已準備的提款保留到領取完成，展示期間不疊加第二筆。
     } else if (action === "select" && ["menu","quick","amount"].includes(demo.screen)) {
       demo.amount = amount;
-      demoOpen(amount > 50000 ? "insufficient" : "confirm");
+      demo.message = amount % 100 !== 0 ? "提款金額必須為大於 0 且為 100 的倍數。"
+        : amount > 50000 ? "帳戶餘額不足。" : null;
+      demoOpen(demo.message ? "insufficient" : "confirm");
     } else if (action === "submitPin" && demo.screen === "pin") {
-      if (pinInput === "1234") { failures = 0; demoOpen("menu"); }
-      else demoOpen(++failures >= 3 ? "locked" : "pinError");
+      if (pinInput === "1234") {
+        failures.delete(demo.cardId);
+        demo.message = null;
+        demoOpen("menu");
+      } else {
+        const count = (failures.get(demo.cardId) ?? 0) + 1;
+        failures.set(demo.cardId, count);
+        demo.message = count >= 3 ? "密碼錯誤已達上限，卡片已鎖定並退卡。" : "PIN 碼錯誤";
+        demoOpen(count >= 3 ? "locked" : "card");
+      }
+    } else if (action === "insert" && demo.screen === "insert" && failures.get(cardId) >= 3) {
+      demo.cardId = cardId;
+      demo.message = "卡片已鎖定，請洽發卡銀行。";
+      demoOpen("locked");
     } else if (action === "balance" && demo.screen === "menu") {
       demo.balance = demo.balance === null ? 50000 : null;
     } else if (allowed[demo.screen]?.[action]) {
@@ -83,7 +96,7 @@ async function request(path, event) {
   const receiptDetails = hasReceipt ? {
     terminalId:"ATM-DEMO-01",location:"吃土銀行展示點",operatorBankCode:"DEMO-01",
     issuerBankCode:own ? "DEMO-01" : "DEMO-02", maskedAccount:own ? "0000****2026" : "0000****2027",
-    transactionType:own ? "提款" : "跨行提款", reference, result:"交易成功（展示）", availableBalance:null
+    transactionType:own ? "提款" : "跨行提款", reference, result:"交易成功（展示）", availableBalance:50000 - demo.amount - fee
   } : null;
   return {...demo,cashBundle,fee,receiptDetails,canExchangeThousand:demo.screen === "confirm" && canExchangeThousand(),remainingSeconds:demo.screen === "card" ? Math.ceil((deadline-Date.now())/1000) : 0};
 }

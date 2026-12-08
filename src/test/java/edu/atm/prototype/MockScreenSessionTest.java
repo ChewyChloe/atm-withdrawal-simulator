@@ -16,7 +16,7 @@ class MockScreenSessionTest {
         var clock=new TestClock();var mock=new MockScreenSession(clock);
         assertEquals(36,mock.preview("card","normal").remainingSeconds());
         clock.now=1001;assertEquals(35,mock.view().remainingSeconds());
-        clock.now=36000;assertEquals("timeout",mock.view().screen());
+        clock.now=36000;assertEquals("cardTimeout",mock.view().screen());
         assertNull(mock.view().amount());
     }
     @Test void repeatedSubmitDoesNotRestartProcessing() throws Exception {
@@ -35,9 +35,9 @@ class MockScreenSessionTest {
         assertNull(cash.cardId());
         assertEquals(1000L, cash.amount());
         assertEquals("cash", mock.action("takeCard", null).screen());
-        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
-        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
-        assertEquals("complete", mock.action("services", null).screen());
+        assertEquals("receipt", mock.action("takeCash", null).screen());
+        assertEquals("receipt", mock.action("takeCash", null).screen());
+        assertEquals("complete", mock.action("skipPrint", null).screen());
         assertEquals("complete", mock.action("more", null).screen());
         mock.action("finish",null);
         assertEquals("standby",mock.view().screen());assertNull(mock.view().amount());
@@ -88,7 +88,7 @@ class MockScreenSessionTest {
         assertEquals("cash", mock.action("printReceipt", null).screen());
 
         clock.now += 1000;
-        assertEquals("receiptPrompt", mock.action("takeCash", null).screen());
+        assertEquals("receipt", mock.action("takeCash", null).screen());
         var receipt = mock.action("printReceipt", null);
         assertEquals("printingReceipt", receipt.screen());
         assertEquals(5L, receipt.fee());
@@ -96,7 +96,7 @@ class MockScreenSessionTest {
         assertEquals("DEMO-02", receipt.receiptDetails().issuerBankCode());
         assertEquals("0000****2027", receipt.receiptDetails().maskedAccount());
         assertNotNull(receipt.receiptDetails().reference());
-        assertNull(receipt.receiptDetails().availableBalance());
+        assertEquals(MockSettings.BALANCE, receipt.receiptDetails().availableBalance());
         assertEquals("printingReceipt", mock.action("more", null).screen());
         var services = mock.action("takeReceipt", null);
         assertEquals("complete", services.screen());

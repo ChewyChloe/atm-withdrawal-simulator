@@ -3,10 +3,8 @@ const screens = {
   standby: "待機",
   insert: "模擬插卡",
   pin: "PIN 輸入",
-  pinError: "PIN 碼錯誤",
   locked: "PIN 碼錯誤達三次",
   insufficient: "餘額不足",
-  receiptPrompt: "明細選擇",
   printingReceipt: "請取走明細表",
   receipt: "交易明細",
   menu: "主服務選單",
@@ -19,6 +17,7 @@ const screens = {
   complete: "完成",
   failure: "失敗",
   cancelled: "取消",
+  cardTimeout: "逾時未取回卡片",
   timeout: "逾時",
 };
 const select = document.querySelector("#screen");

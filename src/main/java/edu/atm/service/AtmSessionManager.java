@@ -81,13 +81,12 @@ public class AtmSessionManager {
 
         if ("card".equals(screen) && now >= deadline) {
             // UC-01 11a1：逾時未取卡 -> 不扣款、不吐鈔、結束交易
-            clearWithdrawal();
-            open("timeout", AtmState.SESSION_ENDED);
+            open("cardTimeout", AtmState.SESSION_ENDED);
         } else if (now >= deadline) {
             if (List.of("cancelled", "failure", "locked").contains(screen)) {
                 open(cardId == null ? "standby" : "card",
                         cardId == null ? AtmState.IDLE_WELCOME : AtmState.EJECTING_ERROR);
-            } else if (List.of("complete", "timeout").contains(screen)) {
+            } else if (List.of("complete", "timeout", "cardTimeout").contains(screen)) {
                 open("standby", AtmState.IDLE_WELCOME);
             }
         }
@@ -114,7 +113,8 @@ public class AtmSessionManager {
                 "confirm".equals(screen) && canExchangeThousand(),
                 receiptFee(),
                 withdrawalReady,
-                receiptDetails()
+                receiptDetails(),
+                lastMessage
         );
     }
 
@@ -128,11 +128,6 @@ public class AtmSessionManager {
             }
             case "insert" -> handleInsert(selectedCard);
             case "submitPin" -> handleSubmitPin(pinInput);
-            case "retryPin" -> {
-                if ("pinError".equals(screen)) {
-                    open("pin", AtmState.AUTHENTICATING_PIN);
-                }
-            }
             case "balance" -> {
                 if ("menu".equals(screen) && currentAccount != null) {
                     revealBalance = !revealBalance;
@@ -158,6 +153,7 @@ public class AtmSessionManager {
             }
             case "submit", "submitSmallNotes" -> {
                 if ("confirm".equals(screen)) {
+                    lastMessage = null;
                     exchangeThousand = "submitSmallNotes".equals(action) && canExchangeThousand();
                     open("processing", AtmState.VALIDATING_LIMIT_AND_BALANCE);
                 }
@@ -165,19 +161,13 @@ public class AtmSessionManager {
             case "takeCard" -> handleTakeCard();
             case "takeCash" -> {
                 if ("cash".equals(screen)) {
-                    open("receiptPrompt", AtmState.DISPENSING_AND_RECEIPT);
+                    open("receipt", AtmState.DISPENSING_AND_RECEIPT);
                 }
             }
             case "printReceipt" -> {
-                if ("receiptPrompt".equals(screen)) {
+                if ("receipt".equals(screen)) {
                     markReceiptPrinted();
                     open("printingReceipt", AtmState.DISPENSING_AND_RECEIPT);
-                }
-            }
-            case "receipt" -> {
-                if ("receiptPrompt".equals(screen)) {
-                    markReceiptPrinted();
-                    open("receipt", AtmState.DISPENSING_AND_RECEIPT);
                 }
             }
             case "takeReceipt" -> {
@@ -185,19 +175,19 @@ public class AtmSessionManager {
                     open("complete", AtmState.SESSION_ENDED);
                 }
             }
-            case "services" -> {
-                if (List.of("receiptPrompt", "receipt").contains(screen)) {
+            case "skipPrint" -> {
+                if ("receipt".equals(screen)) {
                     open("complete", AtmState.SESSION_ENDED);
                 }
             }
             case "more", "done" -> { }
             case "cancel" -> {
-                if (List.of("insert", "pin", "pinError", "insufficient", "menu", "quick", "amount", "confirm").contains(screen)) {
+                if (List.of("insert", "pin", "insufficient", "menu", "quick", "amount", "confirm").contains(screen)) {
                     open("cancelled", AtmState.EJECTING_ERROR);
                 }
             }
             case "returnCard" -> {
-                if (List.of("cancelled", "timeout", "failure").contains(screen)) {
+                if (List.of("cancelled", "timeout", "cardTimeout", "failure").contains(screen)) {
                     open("card", AtmState.EJECTING_CARD);
                 }
             }
@@ -208,7 +198,7 @@ public class AtmSessionManager {
                 }
             }
             case "finish" -> {
-                if (List.of("complete", "timeout").contains(screen)) {
+                if (List.of("complete", "timeout", "cardTimeout").contains(screen)) {
                     open("standby", AtmState.IDLE_WELCOME);
                 }
             }
@@ -224,11 +214,13 @@ public class AtmSessionManager {
                 || !List.of("normal", "dispenseFailure", "timeout").contains(selectedScenario)) {
             throw new IllegalArgumentException("未知的展示情境");
         }
+        clearWithdrawal();
+        lastMessage = null;
         scenario = selectedScenario;
-        amount = List.of("confirm", "processing", "cash", "printingReceipt", "receipt", "receiptPrompt").contains(target)
+        amount = List.of("confirm", "processing", "cash", "printingReceipt", "receipt").contains(target)
                 ? 1000L : null;
         exchangeThousand = false;
-        withdrawalReady = List.of("receiptPrompt", "receipt", "printingReceipt", "cash").contains(target);
+        withdrawalReady = List.of("receipt", "printingReceipt", "cash").contains(target);
         cardId = List.of("standby", "insert").contains(target) ? null : "soil";
         currentCard = cardId == null ? null : dataStore.findCardById(cardId).orElse(null);
         currentAccount = currentCard == null ? null : dataStore.findAccountByNumber(currentCard.getAccountNumber()).orElse(null);
@@ -246,6 +238,7 @@ public class AtmSessionManager {
         if (!"insert".equals(screen)) return;
         AtmCard found = dataStore.findCardById(selectedCard)
                 .orElseThrow(() -> new IllegalArgumentException("無效的卡片 ID: " + selectedCard));
+        this.lastMessage = null;
         this.currentCard = found;
         this.cardId = found.getCardId();
 
@@ -271,7 +264,7 @@ public class AtmSessionManager {
                 this.currentAccount = result.account();
                 open("menu", AtmState.SELECTING_SERVICE);
             }
-            case INVALID_PIN -> open("pinError", AtmState.AUTHENTICATING_PIN);
+            case INVALID_PIN -> open("card", AtmState.EJECTING_ERROR);
             case CARD_LOCKED, CARD_NOT_FOUND -> open("locked", AtmState.EJECTING_ERROR);
         }
     }
@@ -313,6 +306,7 @@ public class AtmSessionManager {
         this.lastMessage = check.message();
 
         if (check.isValid()) {
+            this.lastMessage = null;
             this.exchangeThousand = check.effectiveExchangeHundredBills();
             this.withdrawalReady = true;
             this.receiptCardId = this.cardId;
@@ -340,6 +334,7 @@ public class AtmSessionManager {
             this.lastMessage = outcome.message();
 
             if (outcome.success()) {
+                this.lastMessage = null;
                 this.dispensedNotes = outcome.dispensedNotes().stream()
                         .map(note -> new MockScreenSession.Banknote(note.denomination(), note.count()))
                         .toList();
@@ -410,7 +405,7 @@ public class AtmSessionManager {
     private void open(String nextScreen, AtmState nextState) {
         this.screen = nextScreen;
         this.state = nextState;
-        if (List.of("standby", "complete", "cancelled", "timeout", "failure").contains(nextScreen)) {
+        if (List.of("standby", "complete", "cancelled", "timeout", "cardTimeout", "failure").contains(nextScreen)) {
             clearWithdrawal();
         }
         this.revealBalance = false;
@@ -438,14 +433,14 @@ public class AtmSessionManager {
         return switch (target) {
             case "standby" -> AtmState.IDLE_WELCOME;
             case "insert" -> AtmState.WAITING_FOR_CARD;
-            case "pin", "pinError" -> AtmState.AUTHENTICATING_PIN;
+            case "pin" -> AtmState.AUTHENTICATING_PIN;
             case "locked", "cancelled", "failure" -> AtmState.EJECTING_ERROR;
             case "menu" -> AtmState.SELECTING_SERVICE;
             case "quick", "amount", "insufficient" -> AtmState.SELECTING_OR_ENTERING_AMOUNT;
             case "confirm" -> AtmState.CONFIRMING_WITHDRAWAL;
             case "processing" -> AtmState.PROCESSING_TRANSACTION;
             case "card" -> AtmState.EJECTING_CARD;
-            case "cash", "receiptPrompt", "printingReceipt", "receipt" -> AtmState.DISPENSING_AND_RECEIPT;
+            case "cash", "printingReceipt", "receipt" -> AtmState.DISPENSING_AND_RECEIPT;
             default -> AtmState.SESSION_ENDED;
         };
     }

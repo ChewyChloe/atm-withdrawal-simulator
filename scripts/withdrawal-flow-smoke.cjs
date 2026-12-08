@@ -10,7 +10,7 @@ const evidence = process.env.ATM_CAPTURE;
 async function checkFlow(browser, width, height, offline, index, receipt) {
   const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:evidence ? 2 : 1,offline,reducedMotion:"reduce"});
   const label = `${offline ? "offline" : "java"}-${width}x${height}`;
-  const main = receipt === index % 3;
+  const main = receipt === index % 2;
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(7000);
@@ -129,22 +129,22 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     assert.equal((await page.locator("#banknotes").innerText()).trim(),"");
     assert(await page.locator("#printed-slip").isHidden());
     await page.locator("#banknotes").click();
-    await h("是否需要明細");
+    await h("交易明細");
     assert(await page.locator("#banknotes").isHidden());
     await verify("10-receipt-options");
-    await click(["列印明細表 Print receipt","不列印，顯示於螢幕 Display on screen","不列印也不顯示 Skip receipt"][receipt]);
     async function checkDetails(selector) {
       const fields = page.locator(selector + " .receipt-fields");
-      for (const field of ["交易時間","機台代號","設置地點","提款機銀行代號","發卡銀行代號","帳號","交易類別","交易金額","手續費","可用餘額","交易序號","交易結果"]) {
+      for (const field of ["交易時間","機台代號","設置地點","提款機銀行代號","發卡銀行代號","帳號","交易類別","交易金額","手續費","帳戶餘額","交易序號","交易結果"]) {
         assert(await fields.getByText(field,{exact:true}).isVisible(),field);
       }
       const text=await fields.innerText();
       assert.match(text,/\d{2}:\d{2}:\d{2}/);
-      assert(text.includes(index%2?"5 新土幣":"0 新土幣"));
+      assert(text.includes(offline && index%2?"5 新土幣":"0 新土幣"));
       assert(text.includes(index%2?"0000****2027":"0000****2026"));
-      assert(text.includes("未提供"));
+      if(selector === ".receipt-panel") assert(text.includes("********"));
     }
     if (receipt===0) {
+      await click("列印明細表 Print receipt");
       await h("請取走明細表");
       assert(await page.locator(".paper-center").isHidden());
       await verify("11-outlet-paper",[".paper-outlet #printed-slip"]);
@@ -174,7 +174,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
       if (evidence) {
         await page.locator(".bezel").screenshot({path:path.join(evidence,label,"11-screen-detail.png")});
       }
-      await click("繼續 Continue");
+      await click("不列印明細表 No receipt");
     }
     await h("操作已結束");
     assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());
@@ -183,7 +183,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     await click("開始使用 Start");
     await h("請插入金融卡");
     assert.deepEqual(errors,[]);
-    console.log("PASS",label,["print","screen","skip"][receipt]);
+    console.log("PASS",label,["print","screen"][receipt]);
   } finally {await page.close();}
 }
 
@@ -193,7 +193,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     const modes = preview ? [false,true] : [false];
     await Promise.all(modes.map(async offline=>{
       for(const [index,[width,height]] of dimensions.entries()){
-        const choices = process.env.ATM_SCREEN_ONLY ? [1] : [0,1,2];
+        const choices = process.env.ATM_SCREEN_ONLY ? [1] : [0,1];
         await Promise.all(choices.map(receipt=>checkFlow(browser,width,height,offline,index,receipt)));
       }
     }));

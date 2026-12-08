@@ -374,3 +374,21 @@ button.test-card:active { cursor:grabbing; transform:none; }
 .paper-outlet .receipt-fields div:nth-child(n+3) { display:none; }
 .paper-center .slip { width:min(360px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; font-size:14px; }
 .paper-center .slip .receipt-fields div { padding:3px 0; }
+
+.machine .receipt-panel .receipt-balance {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:1cqw;
+}
+.machine .receipt-balance .balance-eye {
+  display:grid;
+  place-items:center;
+  padding:.25cqw;
+  color:#49382c;
+  background:transparent;
+}
+.balance-eye svg { width:3.6cqw; height:3.6cqw; }
+.balance-eye.is-visible .eye-slash { visibility:hidden; }
+.machine .terminal-receipt #dock { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.machine .terminal-receipt #dock button { min-width:0; }

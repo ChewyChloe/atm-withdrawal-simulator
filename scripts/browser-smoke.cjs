@@ -54,16 +54,14 @@ const fs = require("node:fs");
   await page.locator("#bank-card").click();
   await page.getByRole("heading", { name: "請領取您的現金" }).waitFor();
   await page.locator("#banknotes").click();
-  await page.getByRole("heading", { name: "是否需要明細" }).waitFor();
-  await page.getByRole("button", { name: /不列印，顯示於螢幕.*Display on screen/ }).click();
   await page.getByRole("heading", { name: "交易明細" }).waitFor();
-  await page.getByRole("button", { name: "繼續 Continue", exact: true }).click();
+  await page.getByRole("heading", { name: "交易明細" }).waitFor();
+  await page.getByRole("button", { name: "不列印明細表 No receipt", exact: true }).click();
   await page.getByRole("heading", { name: "歡迎使用吃土銀行 ATM" }).waitFor();
   const screens = [
     "standby",
     "insert",
     "pin",
-    "pinError",
     "locked",
     "insufficient",
     "menu",
@@ -72,7 +70,6 @@ const fs = require("node:fs");
     "confirm",
     "processing",
     "cash",
-    "receiptPrompt",
     "receipt",
     "printingReceipt",
     "card",

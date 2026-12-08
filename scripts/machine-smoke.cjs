@@ -109,9 +109,9 @@ const { chromium } = require("playwright");
       assert.equal((await page.locator("#banknotes").innerText()).trim(),"");
       if (width === 1366) assert.equal(await page.locator("#banknotes img").count(),3);
       await page.locator("#banknotes").click();
-      await heading("是否需要明細");
+      await heading("交易明細");
       assert(await page.locator("#banknotes").isHidden());
-      await click(width===1366 ? "列印明細表 Print receipt" : width===1440 ? "不列印，顯示於螢幕 Display on screen" : "不列印也不顯示 Skip receipt");
+      await click(width===1366 ? "列印明細表 Print receipt" : "不列印明細表 No receipt");
       if (width === 1366) {
         await heading("請取走明細表");
         await page.waitForTimeout(4700);
@@ -119,9 +119,7 @@ const { chromium } = require("playwright");
         await capture("print");
         await click("查看明細表");
         await click("收起明細表");
-      } else if (width === 1440) {
-        await heading("交易明細");
-        await click("繼續 Continue");
+
       }
       await heading("操作已結束");
       assert.deepEqual(await bounds(), near);

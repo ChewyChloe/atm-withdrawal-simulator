@@ -32,6 +32,50 @@ class AtmCoreLogicTest {
     }
 
     @Test
+    void eachIncorrectPinEndsTheSessionAndThirdAttemptLocksTheCard() {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            var atm = new AtmSessionManager(java.time.Clock.systemUTC(), dataStore, authService,
+                    balanceService, withdrawalService);
+            atm.action("start", null, null, null);
+            atm.action("insert", null, "soil", null);
+            var response = atm.action("submitPin", null, null, "9999");
+            assertEquals(attempt < 3 ? "card" : "locked", response.screen());
+            assertTrue(response.cashBundle().isEmpty());
+            assertEquals(response.screen(), atm.action("submitPin", null, null, "1234").screen());
+            if (attempt < 3) {
+                assertEquals("complete", atm.action("takeCard", null, null, null).screen());
+            }
+            assertEquals(attempt, dataStore.findCardById("soil").orElseThrow().getFailCount());
+        }
+        assertTrue(dataStore.findCardById("soil").orElseThrow().isLocked());
+    }
+
+    @Test
+    void electronicReceiptDoesNotMarkPaperPrinted() {
+        var clock = org.mockito.Mockito.mock(java.time.Clock.class);
+        org.mockito.Mockito.when(clock.getZone()).thenReturn(java.time.ZoneOffset.UTC);
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.parse("2026-12-08T00:00:00Z"));
+        var atm = new AtmSessionManager(clock, dataStore, authService, balanceService, withdrawalService);
+
+        atm.action("start", null, null, null);
+        atm.action("insert", null, "soil", null);
+        atm.action("submitPin", null, null, "1234");
+        var invalid = atm.action("select", 105L, null, null);
+        assertEquals("insufficient", invalid.screen());
+        assertTrue(invalid.message().contains("100 的倍數"));
+        atm.action("retryAmount", null, null, null);
+        atm.action("select", 1000L, null, null);
+        atm.action("submit", null, null, null);
+        org.mockito.Mockito.when(clock.millis()).thenReturn(1200L);
+        assertEquals("card", atm.view().screen());
+        assertEquals("cash", atm.action("takeCard", null, null, null).screen());
+        assertEquals("receipt", atm.action("takeCash", null, null, null).screen());
+        assertFalse(dataStore.getTransactionRecords().getFirst().isReceiptPrinted());
+        assertEquals("complete", atm.action("skipPrint", null, null, null).screen());
+        assertFalse(dataStore.getTransactionRecords().getFirst().isReceiptPrinted());
+    }
+
+    @Test
     void br02_wrongPinThreeTimesShouldLockCardAndLogAttempt() {
         var fail1 = authService.verifyPassword("soil", "0000");
         assertEquals(AuthenticationService.AuthStatus.INVALID_PIN, fail1.status());

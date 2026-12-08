@@ -27,7 +27,7 @@ function createReceiptFields(view, forScreen = false) {
     ["提款機銀行代號", data.operatorBankCode],
     ["發卡銀行代號", data.issuerBankCode],
     ["帳號", data.maskedAccount],
-    ["可用餘額", data.availableBalance == null ? "未提供" : money(data.availableBalance)],
+    ["帳戶餘額", data.availableBalance == null ? "未提供" : money(data.availableBalance)],
     ["交易時間", formatTransactionDate(view.transactionTime)],
     ["交易序號", data.reference],
   ];
@@ -47,11 +47,28 @@ function createReceiptFields(view, forScreen = false) {
       unit.textContent = " " + currency;
       valueElement.replaceChildren(number, unit);
     }
+    if (forScreen && label === "帳戶餘額" && data.availableBalance != null) {
+      const amount = document.createElement("span");
+      amount.textContent = "********";
+      const toggle = button("顯示帳戶餘額", () => {
+        const show = toggle.getAttribute("aria-pressed") === "false";
+        amount.textContent = show ? value : "********";
+        toggle.setAttribute("aria-pressed", String(show));
+        toggle.classList.toggle("is-visible", show);
+      }, "balance-eye");
+      toggle.setAttribute("aria-label", "顯示帳戶餘額");
+      toggle.setAttribute("aria-pressed", "false");
+      toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M4 4l16 16"/></svg>';
+      valueElement.classList.add("receipt-balance");
+      valueElement.replaceChildren(amount, toggle);
+    }
     row.append(labelElement,valueElement);
     detail.append(row);
   }
   if (forScreen) {
-    detail.prepend(detail.querySelector(".receipt-result"), detail.querySelector(".receipt-total"));
+    const total = detail.querySelector(".receipt-total");
+    if (total) detail.prepend(total);
+    detail.prepend(detail.querySelector(".receipt-result"));
   }
   return detail;
 }
@@ -73,8 +90,7 @@ const buttonEnglish = new Map([
   ["結束交易", "End transaction"],
   ["要換百元鈔", "Use 100 notes"],
   ["不用換鈔", "Keep denominations"],
-  ["不列印也不顯示", "Skip receipt"],
-  ["不列印，顯示於螢幕", "Display on screen"],
+  ["不列印明細表", "No receipt"],
   ["列印明細表", "Print receipt"],
   ["提款", "Withdrawal"],
   ["存款", "Deposit"],
@@ -342,6 +358,7 @@ function render(v) {
       const pill = document.createElement("div");
       pill.className = "pill";
       pill.innerHTML = `請在 <strong id="timer">${v.remainingSeconds}</strong> 秒內取卡`;
+      if (v.message) c.querySelector(".caption").textContent = v.message;
       c.append(pill);
 
       break;
@@ -354,42 +371,25 @@ function render(v) {
       break;
     }
     case "failure":
-      shell(
-        "交易失敗",
-        "無法提領現金",
-      );
-
+      shell("交易失敗", "").querySelector(".caption").textContent = v.message || "無法提領現金";
       break;
     case "cancelled":
       shell("交易已取消", "");
 
       break;
+    case "cardTimeout":
+      shell("逾時未取回卡片", "");
+      break;
     case "timeout":
       shell("操作逾時", "");
       break;
-    case "pinError":
-      shell("PIN 碼錯誤", "請重新輸入");
-      nav(false, "重新輸入", () => act("retryPin"));
-      break;
     case "locked":
-      shell("PIN 碼錯誤達三次", "已停止交易");
+      shell("卡片已鎖定", "").querySelector(".caption").textContent = v.message || "已停止交易";
       break;
     case "insufficient":
-      shell("餘額不足", "請重新輸入提款金額");
+      shell("無法提款", "").querySelector(".caption").textContent = v.message || "請重新輸入提款金額";
       nav(false, "重新輸入金額", () => act("retryAmount"));
       break;
-    case "receiptPrompt": {
-      const prompt = shell("是否需要明細", "");
-      const choices = document.createElement("div");
-      choices.className = "receipt-choices";
-      choices.append(
-        button("不列印也不顯示", () => act("services"), "back"),
-        button("不列印，顯示於螢幕", () => act("receipt")),
-        button("列印明細表", () => act("printReceipt")),
-      );
-      prompt.append(choices);
-      break;
-    }
     case "printingReceipt":
       shell("請取走明細表", "點選出單口的明細表即可查看");
       break;
@@ -399,7 +399,10 @@ function render(v) {
         <h1 class="receipt-title">交易明細</h1>
       </article>`;
       stage.querySelector(".receipt-panel").append(createReceiptFields(v, true));
-      dock.append(button("繼續", () => act("services")));
+      dock.append(
+        button("列印明細表", () => act("printReceipt")),
+        button("不列印明細表", () => act("skipPrint"), "back"),
+      );
       break;
     }
   }

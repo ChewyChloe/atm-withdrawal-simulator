@@ -241,12 +241,10 @@ async function transaction(t, width) {
     if(width===1366)assert.equal(new Set(imgs).size,2);
   });
   await s(t,"F25","點擊已推出的現金","完成領鈔後顯示明細選擇",async()=>{
-    await page.locator("#banknotes").click();await heading("是否需要明細");
+    await page.locator("#banknotes").click();await heading("交易明細");
   });
-  await s(t,"F26","檢查明細處理選項","三個雙語選項可操作",async()=>assert.equal(await page.locator(".receipt-choices button").count(),3));
+  await s(t,"F26","檢查明細處理選項","兩個雙語選項可操作",async()=>assert.equal(await page.locator("#dock button").count(),2));
   if(width===1366)await s(t,"F30","選列印明細表","紙本推出",async()=>{await click("列印明細表 Print receipt");await heading("請取走明細表");});
-  else if(width===1440)await s(t,"F28","選顯示於螢幕","進入螢幕明細",async()=>{await click("不列印，顯示於螢幕 Display on screen");await heading("交易明細");});
-  else await s(t,"F27","選不列印也不顯示","直接結束",async()=>{await click("不列印也不顯示 Skip receipt");await heading("操作已結束");});
   if(width===1366){
     await s(t,"F31","觀察出單口的紙本","紙本留在出單口等候點選",async()=>{await page.waitForTimeout(2000);assert.match(await page.locator("#printed-slip").innerText(),/2,000/);});
     await s(t,"F32","點擊紙本明細","明細置中，收起後結束",async()=>{await click("查看明細表");await click("收起明細表");await heading("操作已結束");});
@@ -258,8 +256,8 @@ async function transaction(t, width) {
       const data=await view();
       if(data){const date=new Intl.DateTimeFormat("zh-TW",{dateStyle:"short",timeZone:"Asia/Taipei"}).format(new Date(data.transactionTime));assert((await detail.innerText()).includes(date));}
     });
-    await click("繼續 Continue");
   }
+  if(width!==1366)await click("不列印明細表 No receipt");
   await s(t,"F33","檢查再次服務","再次服務不可選",async()=>{await heading("操作已結束");assert(await page.getByRole("button",{name:"再次服務 More services",exact:true}).isDisabled());});
   await s(t,"F39","查看結束畫面","鏡頭尚未提前拉遠",async()=>{await heading("操作已結束");assert.deepEqual(await physical(),near);});
   await s(t,"F40","等待待機並觀察拉遠","鏡頭經過中間比例",async()=>{
@@ -280,9 +278,7 @@ async function pinExceptions(t) {
   await s(t,"E03","放開後檢查卡片","回到原位",async()=>assert.deepEqual(await card.boundingBox(),original));
   await drag("soil");await heading("請輸入 PIN 碼");
   await s(t,"E05","空白 PIN 按確認","提示請先輸入數字",async()=>{await click("繼續 Continue");assert.match(await page.locator("#notice").innerText(),/請先輸入數字/);});
-  await s(t,"E06","輸入錯誤 PIN","提示 PIN 碼錯誤",async()=>{await t.pin("9999");await heading("PIN 碼錯誤");});
-  await s(t,"E07","按重新輸入","重開清空的 PIN 欄位",async()=>{await click(/重新輸入.*Try again/);assert.equal(await input("PIN 碼").inputValue(),"");});
-  await s(t,"E08","再輸入錯誤 PIN 兩次","第三次鎖定",async()=>{await t.pin("9999");await heading("PIN 碼錯誤");await click(/重新輸入.*Try again/);await t.pin("9999");await heading("PIN 碼錯誤達三次");});
+  await s(t,"E06","輸入錯誤 PIN","提示 PIN 碼錯誤",async()=>{await t.pin("9999");await heading("請取回您的金融卡");});
   await t.takeCard();await t.idle();await t.begin();
   await s(t,"E09","PIN 輸入期間按實體取消","取消交易並等待退卡",t.cancel);
   await t.takeCard();await t.idle();
@@ -296,15 +292,16 @@ async function amountExceptions(t) {
   await s(t,"E10","空白金額確認","不提交金額",async()=>{await click("確認金額 Confirm amount");await message();});
   await s(t,"E11","輸入 0 確認","拒絕零元",async()=>{await t.choose(0);await message();});
   await s(t,"E12","輸入字母後確認","非數字被濾除",async()=>{await input("提款金額").fill("abc");assert.equal(await input("提款金額").inputValue(),"");await click("確認金額 Confirm amount");await message();});
-  await s(t,"E13","輸入 105 新土幣並確認提款","無有效配鈔時顯示失敗，現金出口不可領取",async()=>{
-    await t.choose(105);await heading("請確認提款資訊");await shot("E13-confirmation");
-    await click("確認提款 Confirm withdrawal");await heading("交易失敗");
+  await s(t,"E13","輸入 105 新土幣","提示金額必須為 100 的倍數",async()=>{
+    await t.choose(105);await heading("無法提款");
+    assert.match(await page.locator("#stage .caption").innerText(),/100 的倍數/);
     assert(await page.locator("#banknotes").isHidden());
-    const view=await t.view();
-    if(view){assert.equal(view.screen,"failure");assert.deepEqual(view.cashBundle,[]);}
   });
-  await t.takeCard();await t.idle();await t.begin();await t.pin();await t.custom();
-  await s(t,"E14","自訂金額 60,000","顯示餘額不足",async()=>{await t.choose(60000);await heading("餘額不足");});
+  await click(/重新輸入金額/);
+  await s(t,"E14","自訂金額 60,000","顯示實際拒絕原因",async()=>{
+    await t.choose(60000);await heading("無法提款");
+    assert.match(await page.locator("#stage .caption").innerText(),t.offline?/餘額不足/:/單筆提款上限/);
+  });
   await click(/重新輸入金額/);await t.choose(1000);await heading("請確認提款資訊");
   await click("不用換鈔 Keep denominations");
   await s(t,"E17","確認付款前取消","回傳取消狀態並退卡",t.cancel);
@@ -328,7 +325,7 @@ async function deviceExceptions(t) {
     assert(Number(await page.locator("#timer").innerText())<before);assert(await page.locator("#bank-card").isVisible());
   });
   await s(t,"E24","等待取卡倒數自然結束","進入逾時，最後返回待機",async()=>{
-    await page.getByRole("heading",{name:"操作逾時",exact:true}).waitFor({timeout:42000});
+    await page.getByRole("heading",{name:"逾時未取回卡片",exact:true}).waitFor({timeout:42000});
     await t.shot("E24-timeout");await t.idle();
     return "實等 36 秒，展示逾時後回待機";
   });
