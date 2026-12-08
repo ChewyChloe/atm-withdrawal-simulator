@@ -15,22 +15,22 @@ import java.util.List;
  */
 @Service
 public class WithdrawalService {
-    public static final String ATM_ID = "ATM-DEMO-01";
+    public static final String ATM_ID = CashDispenser.DEFAULT_ATM_ID;
     public static final String OPERATOR_BANK_CODE = "DEMO-01";
-    public static final long INTERBANK_FEE = 0L;
+    public static final long TRANSACTION_FEE = 0L; // 新版 BR-06：系統不區分跨行與本行交易
 
     private final AtmDataStore dataStore;
     private final DailyLimitPolicy dailyLimitPolicy;
 
     public enum ValidationStatus {
         OK,
-        ABNORMAL_ACCOUNT,             // BR-04 / UC-01 8a3
-        INVALID_AMOUNT,               // 非正整數或非百元倍數
-        EXCEEDS_PER_TRANSACTION_LIMIT,// 超過個人／身份單筆提款上限
-        EXCEEDS_DAILY_LIMIT,          // BR-01 / UC-01 8a2
-        INSUFFICIENT_BALANCE,         // UC-01 8a1
-        INSUFFICIENT_ATM_CASH,        // BR-05 / UC-01 8a4
-        CARD_NOT_TAKEN                // BR-03 / UC-01 11a1
+        ABNORMAL_ACCOUNT,              // 異常帳戶（凍結或結清）
+        INVALID_AMOUNT,                // 非正整數或非百元倍數
+        EXCEEDS_PER_TRANSACTION_LIMIT, // 超過個人／身份單筆提款上限
+        EXCEEDS_DAILY_LIMIT,           // BR-01 / UC-01 8a2
+        INSUFFICIENT_BALANCE,          // UC-01 8a1
+        INSUFFICIENT_ATM_CASH,         // BR-04 / UC-01 8a3
+        CARD_NOT_TAKEN                 // BR-03 / UC-01 11a1
     }
 
     public record ValidationResult(
@@ -60,11 +60,9 @@ public class WithdrawalService {
         this.dailyLimitPolicy = dailyLimitPolicy;
     }
 
+    /** 依 BR-06 不區分跨行與本行手續費 */
     public long calculateFee(Account account) {
-        if (account == null || OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode())) {
-            return 0L;
-        }
-        return INTERBANK_FEE;
+        return TRANSACTION_FEE;
     }
 
     public ValidationResult validateWithdrawal(Account account, long amount, boolean requestHundredBills) {
@@ -77,13 +75,13 @@ public class WithdrawalService {
     public ValidationResult validateWithdrawal(
             Account account, long amount, boolean requestHundredBills, LocalDate today) {
 
-        // 1. 帳戶狀態檢查 (BR-04 / 8a3)
+        // 1. 帳戶狀態檢查
         if (account == null || !account.isStatusNormal()) {
             return new ValidationResult(ValidationStatus.ABNORMAL_ACCOUNT, false, false, 0L, List.of(),
                     "帳戶狀態異常（凍結或已結清），無法提款。");
         }
 
-        // 2. 金額格式檢查（必須為正數且為 100 元倍數）
+        // 2. 金額格式檢查（必須為正數且為 100 元倍數，允許低於 1,000 元，對應 BR-05）
         if (amount <= 0 || amount % 100 != 0) {
             return new ValidationResult(ValidationStatus.INVALID_AMOUNT, false, false, 0L, List.of(),
                     "提款金額必須為大於 0 且為 100 的倍數。");
@@ -109,7 +107,7 @@ public class WithdrawalService {
                     "帳戶餘額不足。");
         }
 
-        // 6. ATM 現鈔與百鈔兌換檢查 (BR-05 / 8a4 / S-2)
+        // 6. ATM 現鈔與百鈔兌換檢查 (BR-04 / 8a3 / S-2)
         CashDispenser dispenser = dataStore.getCashDispenser();
         if (requestHundredBills) {
             List<CashDispenser.CashNote> smallBillBundle = dispenser.planCashBundle(amount, true);
@@ -138,7 +136,7 @@ public class WithdrawalService {
     }
 
     /**
-     * 第二段：實際扣款、扣除機台庫存並寫入資料庫（強制檢查 BR-03 先取卡再吐鈔）
+     * 第二段：實際扣款、扣除機台庫存並寫入交易紀錄（BR-03 先取卡再吐鈔、BR-06 不區分跨行、BR-07 僅提款建紀錄）
      */
     public synchronized WithdrawalOutcome completeWithdrawal(
             AtmCard card, Account account, long amount,
@@ -166,11 +164,11 @@ public class WithdrawalService {
         List<CashDispenser.CashNote> dispensedNotes = dispenser
                 .dispenseCash(amount, validation.effectiveExchangeHundredBills());
 
-        // 將帳戶餘額、今日累計與提款時間、以及吐鈔機庫存明確更新回 H2 資料庫
+        // 將帳戶餘額、今日累計與提款時間、以及吐鈔機庫存更新回 H2 資料庫
         dataStore.saveAccount(account);
         dataStore.saveDispenser(dispenser);
 
-        String txType = OPERATOR_BANK_CODE.equalsIgnoreCase(account.getBankCode()) ? "WITHDRAWAL" : "INTERBANK_WITHDRAWAL";
+        // 依 BR-06 不區分跨行與本行，統一記錄為 WITHDRAWAL
         TransactionRecord record = TransactionRecord.createRecord(
                 dataStore.nextTransactionId(),
                 ATM_ID,
@@ -178,7 +176,7 @@ public class WithdrawalService {
                 account.getAccountNumber(),
                 amount,
                 validation.fee(),
-                txType,
+                "WITHDRAWAL",
                 validation.effectiveExchangeHundredBills(),
                 "SUCCESS",
                 card.getFailCount()

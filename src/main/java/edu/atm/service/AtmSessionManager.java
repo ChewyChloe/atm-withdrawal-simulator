@@ -2,7 +2,6 @@ package edu.atm.service;
 
 import edu.atm.model.Account;
 import edu.atm.model.AtmCard;
-import edu.atm.model.CashDispenser;
 import edu.atm.model.TransactionRecord;
 import edu.atm.prototype.MockScreenSession;
 import edu.atm.repository.AtmDataStore;
@@ -107,7 +106,7 @@ public class AtmSessionManager {
                 remaining,
                 scenario,
                 QUICK_AMOUNTS.clone(),
-                false, // 已切換為正式 Java 核心邏輯
+                false,
                 cardId,
                 "cash".equals(screen) ? dispensedNotes : List.of(),
                 transactionTime,
@@ -197,7 +196,7 @@ public class AtmSessionManager {
                 }
             }
             case "returnCard" -> {
-                if (List.of("cancelled", "timeout", "failure").contains(screen)) {
+                if (List.of("cancelled", "timeout", "failure", "locked").contains(screen)) {
                     open("card", AtmState.EJECTING_CARD);
                 }
             }
@@ -290,10 +289,8 @@ public class AtmSessionManager {
         if (check.isValid()) {
             open("confirm", AtmState.CONFIRMING_WITHDRAWAL);
         } else if (check.status() == WithdrawalService.ValidationStatus.ABNORMAL_ACCOUNT) {
-            // UC-01 8a3：帳戶異常直接終止交易並退卡
             open("failure", AtmState.EJECTING_ERROR);
         } else {
-            // UC-01 8a1 / 8a2 / 8a4：餘額不足、超過限額、金額非百元倍數或機台現鈔不足 -> 允許重輸金額
             open("insufficient", AtmState.SELECTING_OR_ENTERING_AMOUNT);
         }
     }
@@ -380,15 +377,15 @@ public class AtmSessionManager {
             return null;
         }
         String issuerCode = currentAccount != null ? currentAccount.getBankCode() : "DEMO-01";
-        boolean ownCard = WithdrawalService.OPERATOR_BANK_CODE.equalsIgnoreCase(issuerCode);
         String maskedAcc = currentAccount != null ? currentAccount.getMaskedAccountNumber() : "0000****0000";
+        // 依 BR-06 系統不區分跨行與本行交易，交易類型統一顯示為「提款」
         return new MockScreenSession.ReceiptDetails(
                 WithdrawalService.ATM_ID,
                 "吃土銀行展示點",
                 WithdrawalService.OPERATOR_BANK_CODE,
                 issuerCode,
                 maskedAcc,
-                ownCard ? "提款" : "跨行提款",
+                "提款",
                 transactionReference,
                 "交易成功",
                 lastBalanceAfterTx

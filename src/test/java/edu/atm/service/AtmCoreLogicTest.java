@@ -2,7 +2,6 @@ package edu.atm.service;
 
 import edu.atm.model.Account;
 import edu.atm.model.AtmCard;
-import edu.atm.model.TransactionRecord;
 import edu.atm.repository.AtmDataStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,6 @@ class AtmCoreLogicTest {
 
     @BeforeEach
     void setUp() {
-        // 傳入 null 使用純記憶體模式，確保每個測試獨立不互擾
         dataStore = new AtmDataStore(null);
         dailyLimitPolicy = new DailyLimitPolicy();
         authService = new AuthenticationService(dataStore);
@@ -32,20 +30,13 @@ class AtmCoreLogicTest {
     }
 
     @Test
-    void br02_wrongPinThreeTimesShouldLockCardAndLogAttempt() {
+    void br02_br07_wrongPinOnceShouldLockCardImmediatelyWithoutTransactionRecord() {
+        // 新版 BR-02：連續錯誤 1 次即鎖卡並退卡；新版 BR-07：非提款不產生 TransactionRecord
         var fail1 = authService.verifyPassword("soil", "0000");
-        assertEquals(AuthenticationService.AuthStatus.INVALID_PIN, fail1.status());
-        assertEquals(2, fail1.remainingAttempts());
-
-        var fail2 = authService.verifyPassword("soil", "1111");
-        assertEquals(AuthenticationService.AuthStatus.INVALID_PIN, fail2.status());
-        assertEquals(1, fail2.remainingAttempts());
-
-        var fail3 = authService.verifyPassword("soil", "9999");
-        assertEquals(AuthenticationService.AuthStatus.CARD_LOCKED, fail3.status());
+        assertEquals(AuthenticationService.AuthStatus.CARD_LOCKED, fail1.status());
+        assertEquals(0, fail1.remainingAttempts());
         assertTrue(dataStore.findCardById("soil").orElseThrow().isLocked());
-        assertEquals(1, dataStore.getTransactionRecords().size());
-        assertEquals("CARD_LOCKED", dataStore.getTransactionRecords().get(0).getResult());
+        assertTrue(dataStore.getTransactionRecords().isEmpty());
 
         // 鎖卡後就算輸入正確 PIN 也不能登入
         var afterLock = authService.verifyPassword("soil", "1234");
@@ -82,7 +73,7 @@ class AtmCoreLogicTest {
         var outcome = withdrawalService.completeWithdrawal(auth.card(), auth.account(), 1_000L, false, false);
         assertFalse(outcome.success());
         assertEquals(WithdrawalService.ValidationStatus.CARD_NOT_TAKEN, outcome.status());
-        assertEquals(50_000L, auth.account().getBalance()); // 餘額未被扣除
+        assertEquals(50_000L, auth.account().getBalance());
     }
 
     @Test
@@ -113,21 +104,31 @@ class AtmCoreLogicTest {
     }
 
     @Test
-    void req2_balanceInquiryAndReceiptGeneration() {
+    void req2_br07_balanceInquiryShouldGenerateReceiptWithoutTransactionRecord() {
         var auth = authService.verifyPassword("ridge", "1234");
         var balance = balanceService.checkBalance(auth.account());
         assertEquals(12_000L, balance.balance());
 
-        TransactionRecord receiptRecord = balanceService.createBalanceInquiryReceipt(auth.card(), auth.account());
-        assertTrue(receiptRecord.isReceiptPrinted());
-        assertEquals("BALANCE_INQUIRY", receiptRecord.getTransactionType());
+        String receiptText = balanceService.generateBalanceReceipt(auth.account());
+        assertTrue(receiptText.contains("0000****2027"));
+        assertTrue(receiptText.contains("12000"));
+        // 依 BR-07 查詢餘額不產生任何交易紀錄
+        assertTrue(dataStore.getTransactionRecords().isEmpty());
+    }
+
+    @Test
+    void br06_interbankCardShouldNotBeDistinguishedFromOwnCard() {
+        var auth = authService.verifyPassword("ridge", "1234");
+        var outcome = withdrawalService.completeWithdrawal(auth.card(), auth.account(), 2_000L, false, true);
+        assertTrue(outcome.success());
+        assertEquals(0L, outcome.record().getFee());
+        assertEquals("WITHDRAWAL", outcome.record().getTransactionType());
     }
 
     @Test
     void jsonPersistenceShouldRetainBalanceAndRecordsAfterReload(@TempDir Path tempDir) {
         Path jsonFile = tempDir.resolve("atm-data.json");
 
-        // 第一次啟動並提款 3,000 元
         AtmDataStore store1 = new AtmDataStore(jsonFile);
         WithdrawalService service1 = new WithdrawalService(store1, new DailyLimitPolicy());
         AtmCard card = store1.findCardById("soil").orElseThrow();
@@ -136,7 +137,6 @@ class AtmCoreLogicTest {
         var outcome = service1.completeWithdrawal(card, account, 3_000L, true, true);
         assertTrue(outcome.success());
 
-        // 模擬伺服器重啟，重新從同一個 JSON 檔讀取
         AtmDataStore store2 = new AtmDataStore(jsonFile);
         Account reloadedAccount = store2.findAccountByNumber("000012342026").orElseThrow();
         assertEquals(47_000L, reloadedAccount.getBalance());
