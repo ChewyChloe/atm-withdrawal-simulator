@@ -58,7 +58,7 @@ atm-withdrawal-simulator/
 
 * **BR-01（每日提款限額）**：透過 `DailyLimitPolicy` 與 `Account.getEffectiveDailyWithdrawn(LocalDate)` 控管每日累計上限 `20,000` TWD，並於跨日後自動將今日已領金額歸零。
 * **BR-02（密碼錯誤鎖卡）**：由 `AuthenticationService` 管理連續錯誤次數（`MAX_FAIL_COUNT = 3`），PIN 皆以 SHA-256 雜湊儲存與比對；達上限即鎖定卡片並退卡；依 BR-07 不建立交易紀錄。
-* **BR-03（先退卡後吐鈔）**：`AtmSessionManager` 檢核通過後先轉入 `EJECTING_CARD` 退卡狀態，`WithdrawalService.completeWithdrawal()` 強制檢查 `cardConfirmedTaken == true` 才扣款與吐鈔；若取卡逾時則完全不扣款。
+* **BR-03（先退卡後吐鈔）**：檢核通過後，`WithdrawalService.prepareWithdrawal()` 先扣款並建立 `PENDING` 交易紀錄，`AtmSessionManager` 再轉入 `EJECTING_CARD` 退卡；確認取卡後才由 `dispensePrepared()` 吐鈔、扣除鈔票庫存並將同一筆紀錄標記為 `SUCCESS`。若取卡逾時或取卡後無法配鈔，則退回扣款並將紀錄標記為 `FAILED`。
 * **BR-04（異常帳戶擋下）**：`Account.isStatusNormal()` 僅允許 `ACTIVE` 帳戶提款，凍結（`FROZEN`）或結清（`CLOSED`）帳戶於前置檢核即終止交易。
 * **BR-05 & UC-01 S-2（機台現鈔與換百鈔）**：`CashDispenser` 追蹤千鈔與百鈔張數；若顧客選擇換百鈔但百鈔庫存不足，系統自動降級為一般配鈔並回傳提示訊息（`smallBillFallbackNotice = true`）。
 * **REQ5（完整交易紀錄）**：依 BR-07，只有提款會產生 `TransactionRecord`（含 UUID、ATM ID、卡號、帳號、金額、時間、結果與失敗次數）並自動持久化。
