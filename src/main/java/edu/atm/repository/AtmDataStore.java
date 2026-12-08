@@ -112,7 +112,7 @@ public class AtmDataStore {
                         50_000L, Account.DEFAULT_DAILY_LIMIT, 20_000L, 0L, null, null),
                 new Account("000056782027", 2L, "DEMO-02", "ACTIVE",
                         12_000L, Account.DEFAULT_DAILY_LIMIT, 10_000L, 0L, null, null),
-                new Account("000099992028", 3L, "DEMO-01", "FROZEN",
+                new Account("000099992027", 3L, "DEMO-01", "FROZEN",
                         30_000L, Account.DEFAULT_DAILY_LIMIT, 20_000L, 0L, null, null)
         );
 
@@ -120,7 +120,7 @@ public class AtmDataStore {
         List<AtmCard> seedCards = List.of(
                 new AtmCard("soil", "4000-1111-2222-2026", "1234", "ACTIVE", "000012342026"),
                 new AtmCard("ridge", "5000-3333-4444-2027", "1234", "ACTIVE", "000056782027"),
-                new AtmCard("frozen", "4000-9999-8888-2028", "1234", "ACTIVE", "000099992028")
+                new AtmCard("frozen", "4000-9999-8888-2027", "1234", "ACTIVE", "000099992027")
         );
 
         CashDispenser seedDispenser = new CashDispenser(CashDispenser.DEFAULT_ATM_ID, 50, 50, "ONLINE");
