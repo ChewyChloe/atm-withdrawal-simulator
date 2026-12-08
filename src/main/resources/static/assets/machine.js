@@ -77,7 +77,7 @@ function clearDrag() {
 }
 for (const card of testCards) {
   card.onpointerdown = event => {
-    if (hardwareView?.screen !== "insert" || hardwarePending || !event.isPrimary) return;
+    if (card.disabled || hardwareView?.screen !== "insert" || hardwarePending || !event.isPrimary) return;
     selectedCard = card.dataset.card;
     const box = card.getBoundingClientRect();
     drag = {card, start:cameraPoint(event.clientX,event.clientY), origin:cameraPoint(box.left,box.top), width:cameraPoint(box.right,box.top).x - cameraPoint(box.left,box.top).x};
@@ -106,17 +106,17 @@ for (const card of testCards) {
   };
   card.onpointercancel = clearDrag;
   card.onkeydown = event => {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if (card.disabled || (event.key !== "Enter" && event.key !== " ")) return;
     event.preventDefault();
     selectedCard = card.dataset.card;
     insertCard(selectedCard);
   };
 }
 async function insertCard(id) {
-  if (hardwareView?.screen !== "insert" || hardwarePending) return;
+  const source = testCards.find(card => card.dataset.card === id);
+  if (!source || source.disabled || hardwareView?.screen !== "insert" || hardwarePending) return;
   selectedCard = id;
   hardwarePending = true;
-  const source = testCards.find(card => card.dataset.card === id);
   audio.tone("reader");
   source.classList.add("feeding");
   bankCard.querySelector("img").src = cardImages[id];

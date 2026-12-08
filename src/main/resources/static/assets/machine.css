@@ -131,6 +131,7 @@ button.test-card,.output.return-card { background:transparent; padding:0; touch-
 .wallet[hidden] { display:grid; visibility:hidden; }
 button.test-card { filter:drop-shadow(3px 7px 4px #271b12a0); cursor:grab; }
 button.test-card:active { cursor:grabbing; transform:none; }
+button.test-card:disabled { cursor:not-allowed; opacity:.45; filter:grayscale(1) drop-shadow(3px 7px 4px #271b1260); }
 
 .machine .physical-keys button,
 .machine .physical-keys button:is([data-key="取消"],[data-key="清除"],[data-key="確認"]) {
