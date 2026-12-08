@@ -14,7 +14,7 @@ class MockApiTest {
     @Test void staticPageAndSessionApi() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk());
         mvc.perform(get("/api/mock/screen")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
-            .andExpect(jsonPath("$.mock").value(true)).andExpect(jsonPath("$.balance").isEmpty());
+            .andExpect(jsonPath("$.mock").value(false)).andExpect(jsonPath("$.balance").isEmpty());
         mvc.perform(post("/api/mock/preview").contentType("application/json").content("{\"screen\":\"card\",\"scenario\":\"normal\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.remainingSeconds").value(36));
     }

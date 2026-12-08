@@ -1,5 +1,11 @@
 package edu.atm.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -28,8 +34,14 @@ public class AtmCard {
 
     private int failCount;          // 連續輸入錯誤次數 (BR-02)
 
-    @Column(nullable = false, length = 32)
-    private String accountNumber;   // 連結的帳戶號碼
+    @Column(name = "account_number", nullable = false, unique = true, length = 32)
+    private String accountNumber;   // 連結的帳戶號碼（對應類別圖 1 對 1 綁定）
+
+    @JsonIgnore
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_number", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_atm_cards_account"))
+    private Account account;  // 連結的帳戶號碼
 
     public AtmCard() {}
 

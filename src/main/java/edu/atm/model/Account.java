@@ -1,5 +1,11 @@
 package edu.atm.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -18,8 +24,14 @@ public class Account {
     @Column(length = 32)
     private String accountNumber;
 
-    @Column(nullable = false)
+    @Column(name = "customer_id", nullable = false)
     private Long customerId;
+
+    @JsonIgnore
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id", insertable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_accounts_customer"))
+    private Customer customer;
 
     @Column(nullable = false, length = 16)
     private String bankCode;        // 例如 "DEMO-01"(本行) 或 "DEMO-02"(他行)

@@ -19,7 +19,7 @@ import java.util.UUID;
  */
 public class AtmSessionManager {
     private static final long[] QUICK_AMOUNTS = {1000L, 2000L, 3000L, 5000L, 10000L, 20000L};
-    private static final int CARD_TIMEOUT_SECONDS = 30;
+    private static final int CARD_TIMEOUT_SECONDS = 36;
     private static final long PROCESS_MILLIS = 1200L;
     private static final long DEVICE_MILLIS = 1800L;
 
