@@ -14,7 +14,6 @@ let drag;
 let reminder;
 const cardImages = {
   soil: "/assets/cards/eat-soil-bank.webp",
-  ridge: "/assets/cards/tahang-bank.webp",
   frozen: "/assets/cards/frozen-card.webp",
 };
 const receiptLogo = "/assets/brand/eat-soil-bank-logo.svg";

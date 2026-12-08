@@ -73,7 +73,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     await click("開始使用 Start");
     await h("請插入金融卡");
     await verify("02-insert",[".bezel","#reader","#wallet","#physical-keys",".cash-mask"]);
-    const card=page.locator(`.test-card[data-card=${index % 2 ? "ridge":"soil"}]`);
+    const card=page.locator(".test-card[data-card=soil]");
     const source=await card.boundingBox(), target=await page.locator("#reader").boundingBox();
     const from = {x:source.x+source.width/2,y:source.y+source.height/2};
     const to = {x:target.x+target.width/2,y:target.y+target.height/2};
@@ -167,7 +167,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
       const text=await fields.innerText();
       assert.match(text,/\d{2}:\d{2}:\d{2}/);
       assert(text.includes(offline && index%2?"5 新土幣":"0 新土幣"));
-      assert(text.includes(index%2?"0000****2027":"0000****2026"));
+      assert(text.includes("0000****2026"));
       if(selector === ".receipt-panel") assert(text.includes("********"));
     }
     if (receipt===0) {

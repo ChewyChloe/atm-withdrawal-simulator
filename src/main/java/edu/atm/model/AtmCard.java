@@ -24,7 +24,7 @@ public class AtmCard {
     private String cardNumber;      // 卡號 {PK}
 
     @Column(nullable = false, unique = true, length = 32)
-    private String cardId;          // 對應前端卡片 ID，例如 "soil", "ridge", "frozen"
+    private String cardId;          // 對應前端卡片 ID，例如 "soil", "frozen"
 
     @Column(nullable = false, length = 64)
     private String pinHash;         // SHA-256 雜湊後的 PIN

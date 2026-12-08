@@ -73,7 +73,7 @@ class MockScreenSessionTest {
         var clock = new TestClock();
         var mock = new MockScreenSession(clock);
         mock.action("start", null);
-        mock.action("insert", null, "ridge", null);
+        mock.action("insert", null, "soil", null);
         mock.action("submitPin", null, null, "1234");
         mock.action("select", 1000L);
         mock.action("submit", null);
@@ -93,8 +93,8 @@ class MockScreenSessionTest {
         assertEquals("printingReceipt", receipt.screen());
         assertEquals(0L, receipt.fee());
         assertEquals(clock.instant(), receipt.transactionTime());
-        assertEquals("DEMO-02", receipt.receiptDetails().issuerBankCode());
-        assertEquals("0000****2027", receipt.receiptDetails().maskedAccount());
+        assertEquals("DEMO-01", receipt.receiptDetails().issuerBankCode());
+        assertEquals("0000****2026", receipt.receiptDetails().maskedAccount());
         assertNotNull(receipt.receiptDetails().reference());
         assertEquals(MockSettings.BALANCE, receipt.receiptDetails().availableBalance());
         assertEquals("printingReceipt", mock.action("more", null).screen());
@@ -109,7 +109,7 @@ class MockScreenSessionTest {
         assertNull(mock.action("select", 2000L).amount());
         mock.action("finish", null);
         mock.action("start", null);
-        assertEquals("pin", mock.action("insert", null, "ridge", null).screen());
+        assertEquals("pin", mock.action("insert", null, "soil", null).screen());
         assertEquals("pin", mock.action("select", 2000L).screen());
     }
 

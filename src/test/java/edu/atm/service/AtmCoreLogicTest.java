@@ -157,9 +157,9 @@ class AtmCoreLogicTest {
 
     @Test
     void req2_balanceInquiryAndReceiptGeneration() {
-        var auth = authService.verifyPassword("ridge", "1234");
+        var auth = authService.verifyPassword("soil", "1234");
         var balance = balanceService.checkBalance(auth.account());
-        assertEquals(12_000L, balance.balance());
+        assertEquals(50_000L, balance.balance());
 
         assertNotNull(balance.receiptText());
         assertTrue(dataStore.getTransactionRecords().isEmpty());
@@ -171,12 +171,12 @@ class AtmCoreLogicTest {
             var atm = new AtmSessionManager(java.time.Clock.systemUTC(), dataStore, authService,
                     balanceService, withdrawalService);
             atm.action("start", null, null, null);
-            atm.action("insert", null, "ridge", null);
+            atm.action("insert", null, "soil", null);
             atm.action("submitPin", null, null, "1234");
             var details = atm.action("balance", null, null, null);
             assertEquals("receipt", details.screen());
             assertTrue(details.balanceInquiry());
-            assertEquals(12_000L, details.receiptDetails().availableBalance());
+            assertEquals(50_000L, details.receiptDetails().availableBalance());
             assertNull(details.receiptDetails().reference());
             if (print) {
                 assertEquals("printingReceipt", atm.action("printReceipt", null, null, null).screen());
@@ -192,7 +192,7 @@ class AtmCoreLogicTest {
             assertEquals(print, complete.paperReady());
             assertTrue(complete.cashBundle().isEmpty());
             assertFalse(atm.action("takeReceipt", null, null, null).paperReady());
-            assertEquals(12_000L, dataStore.findAccountByNumber("000056782027").orElseThrow().getBalance());
+            assertEquals(50_000L, dataStore.findAccountByNumber("000012342026").orElseThrow().getBalance());
             assertTrue(dataStore.getTransactionRecords().isEmpty());
         }
     }

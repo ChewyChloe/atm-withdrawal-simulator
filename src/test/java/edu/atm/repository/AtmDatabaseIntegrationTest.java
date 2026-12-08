@@ -2,7 +2,6 @@ package edu.atm.repository;
 
 import edu.atm.model.Account;
 import edu.atm.model.AtmCard;
-import edu.atm.model.Customer;
 import edu.atm.model.TransactionRecord;
 import edu.atm.prototype.AtmPrototypeApplication;
 import edu.atm.service.AuthenticationService;
@@ -97,14 +96,13 @@ class AtmDatabaseIntegrationTest {
 
     @Test
     void seedDataShouldBePersistedInH2Tables() {
-        assertEquals(3, customerRepository.count());
-        assertEquals(3, accountRepository.count());
-        assertEquals(3, cardRepository.count());
+        assertEquals(2, customerRepository.count());
+        assertEquals(2, accountRepository.count());
+        assertEquals(2, cardRepository.count());
 
-        Customer standardUser = customerRepository.findById(1L).orElseThrow();
-        Customer studentUser = customerRepository.findById(2L).orElseThrow();
-        assertEquals("STANDARD", standardUser.getIdentityType());
-        assertEquals("STUDENT", studentUser.getIdentityType());
+        assertEquals("ACTIVE", accountRepository.findById("000012342026").orElseThrow().getAccountStatus());
+        assertEquals("FROZEN", accountRepository.findById("000099992027").orElseThrow().getAccountStatus());
+        assertEquals("000099992027", cardRepository.findByCardId("frozen").orElseThrow().getAccountNumber());
     }
 
     @Test
@@ -113,34 +111,27 @@ class AtmDatabaseIntegrationTest {
                 1_000L, 20_000L, 0L, null);
         assertThrows(DataIntegrityViolationException.class,
                 () -> accountRepository.saveAndFlush(secondAccount));
-        assertEquals(3, accountRepository.count());
+        assertEquals(2, accountRepository.count());
     }
 
     @Test
-    void studentTierShouldEnforcePerTransactionLimitAndRecordTimestampInH2() {
-        var auth = authenticationService.verifyPassword("ridge", "1234");
+    void withdrawalShouldRecordTimestampAndLogInH2() {
+        var auth = authenticationService.verifyPassword("soil", "1234");
         assertEquals(AuthenticationService.AuthStatus.SUCCESS, auth.status());
-
-        Account studentAccount = auth.account();
         LocalDate today = LocalDate.of(2026, 12, 4);
 
-        // 學生戶餘額 12,000、單日上限 20,000，但單筆上限 10,000 -> 提領 11,000 應被擋下
-        var blocked = withdrawalService.validateWithdrawal(studentAccount, 11_000L, false, today);
-        assertEquals(WithdrawalService.ValidationStatus.EXCEEDS_PER_TRANSACTION_LIMIT, blocked.status());
-
-        // 改提領 8,000 -> 成功並寫回 H2 資料表
-        var outcome = withdrawalService.completeWithdrawal(auth.card(), studentAccount, 8_000L, false, true, today);
+        var outcome = withdrawalService.completeWithdrawal(auth.card(), auth.account(), 8_000L, false, true, today);
         assertTrue(outcome.success());
 
         // 直接從 H2 Repository 重新查詢驗證持久化結果
-        Account persisted = accountRepository.findById("000056782027").orElseThrow();
-        assertEquals(4_000L, persisted.getBalance());
+        Account persisted = accountRepository.findById("000012342026").orElseThrow();
+        assertEquals(42_000L, persisted.getBalance());
         assertEquals(8_000L, persisted.getDailyWithdrawnAmount());
         assertEquals(today, persisted.getLastWithdrawalDate());
         assertNotNull(persisted.getLastWithdrawalTime());
 
         List<TransactionRecord> logs = transactionRepository
-                .findByAccountNumberOrderByTransactionTimeDesc("000056782027");
+                .findByAccountNumberOrderByTransactionTimeDesc("000012342026");
         assertEquals(1, logs.size());
         assertNotNull(logs.get(0).getTransactionId());
         assertEquals(8_000L, logs.get(0).getAmount());
@@ -158,7 +149,7 @@ class AtmDatabaseIntegrationTest {
         var auth = authenticationService.verifyPassword("soil", "5678");
         assertEquals(AuthenticationService.AuthStatus.SUCCESS, auth.status());
 
-        // 一般戶單筆上限 20,000 -> 提領 15,000 成功
+        // 單日上限 20,000 內 -> 提領 15,000 成功
         var outcome = withdrawalService.completeWithdrawal(
                 auth.card(), auth.account(), 15_000L, true, true, LocalDate.of(2026, 12, 4));
         assertTrue(outcome.success());

@@ -46,7 +46,6 @@ public class WithdrawalService {
         OK,
         ABNORMAL_ACCOUNT,             // BR-04 / UC-01 8a3
         INVALID_AMOUNT,               // 非正整數或非百元倍數
-        EXCEEDS_PER_TRANSACTION_LIMIT,// 超過個人／身份單筆提款上限
         EXCEEDS_DAILY_LIMIT,          // BR-01 / UC-01 8a2
         INSUFFICIENT_BALANCE,         // UC-01 8a1
         INSUFFICIENT_ATM_CASH,        // BR-05 / UC-01 8a4
@@ -107,27 +106,21 @@ public class WithdrawalService {
                     "提款金額必須為大於 0 且為 100 的倍數。");
         }
 
-        // 3. 個人單筆提款上限檢查（依使用者身份／卡片資格設定）
-        if (!account.checkPerTransactionLimit(amount)) {
-            return new ValidationResult(ValidationStatus.EXCEEDS_PER_TRANSACTION_LIMIT, false, false, 0L, List.of(),
-                    "超過本帳戶單筆提款上限：" + account.getPerTransactionLimit() + " 元。");
-        }
-
-        // 4. 每日累計限額檢查 (BR-01 / 8a2)
+        // 3. 每日累計限額檢查 (BR-01 / 8a2)
         if (!dailyLimitPolicy.checkLimit(account, amount, today)) {
             long remaining = dailyLimitPolicy.calculateRemaining(account, today);
             return new ValidationResult(ValidationStatus.EXCEEDS_DAILY_LIMIT, false, false, 0L, List.of(),
                     "超過每日提款限額，今日剩餘額度：" + remaining + " 元。");
         }
 
-        // 5. 帳戶餘額檢查 (8a1)
+        // 4. 帳戶餘額檢查 (8a1)
         long fee = calculateFee(account);
         if (!account.checkBalance(amount + fee)) {
             return new ValidationResult(ValidationStatus.INSUFFICIENT_BALANCE, false, false, fee, List.of(),
                     "帳戶餘額不足。");
         }
 
-        // 6. ATM 現鈔與百鈔兌換檢查 (BR-05 / 8a4 / S-2)
+        // 5. ATM 現鈔與百鈔兌換檢查 (BR-05 / 8a4 / S-2)
         CashDispenser dispenser = dataStore.getCashDispenser();
         if (requestHundredBills) {
             List<CashDispenser.CashNote> smallBillBundle = dispenser.planCashBundle(amount, true);

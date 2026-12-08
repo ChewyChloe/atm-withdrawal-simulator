@@ -57,16 +57,14 @@ public final class MockScreenSession {
     private Long receiptFee() {
         if (!screen.equals("receipt") && !screen.equals("printingReceipt")) return null;
         if ("soil".equals(receiptCardId)) return MockSettings.OWN_CARD_FEE;
-        if ("ridge".equals(receiptCardId)) return MockSettings.OTHER_CARD_FEE;
         return null;
     }
 
     private ReceiptDetails receiptDetails() {
         if (!List.of("receipt", "printingReceipt").contains(screen) || receiptCardId == null) return null;
-        boolean ownCard = "soil".equals(receiptCardId);
         return new ReceiptDetails(
-                "ATM-DEMO-01", "吃土銀行展示點", "DEMO-01", ownCard ? "DEMO-01" : "DEMO-02",
-                ownCard ? "0000****2026" : "0000****2027", "提款",
+                "ATM-DEMO-01", "吃土銀行展示點", "DEMO-01", "DEMO-01",
+                "0000****2026", "提款",
                 transactionReference, "交易成功（展示）", MockSettings.BALANCE
         );
     }
@@ -120,7 +118,7 @@ public final class MockScreenSession {
             case "start" -> { if (screen.equals("standby")) open("insert"); }
             case "insert" -> {
                 if (screen.equals("insert")) {
-                    if (!"soil".equals(selectedCard) && !"ridge".equals(selectedCard)) throw new IllegalArgumentException();
+                    if (!"soil".equals(selectedCard)) throw new IllegalArgumentException();
                     cardId = selectedCard;
                     open(pinFailures.getOrDefault(cardId, 0) >= MockSettings.PIN_ATTEMPTS ? "locked" : "pin");
                 }

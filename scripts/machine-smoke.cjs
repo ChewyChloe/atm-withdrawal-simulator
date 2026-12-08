@@ -48,7 +48,7 @@ const { chromium } = require("playwright");
       assert(zoom >= 1.38 && zoom <= 1.7, `interaction zoom: ${zoom}`);
       for (const selector of [".bezel","#reader","#wallet","#physical-keys",".cash-mask",".return-mask"]) await inside(selector);
       await capture("interaction");
-      const card = page.locator(".test-card[data-card=ridge]");
+      const card = page.locator(".test-card[data-card=soil]");
       const cardBox = await card.boundingBox();
       const reader = await page.locator("#reader").boundingBox();
       const drag = async (x,y) => {
@@ -94,7 +94,7 @@ const { chromium } = require("playwright");
       await page.waitForTimeout(4700);
       await heading("請取回您的金融卡");
       const returned = page.locator("#bank-card");
-      assert.match(await returned.locator("img").getAttribute("src"), /tahang-bank|data:image/);
+      assert.match(await returned.locator("img").getAttribute("src"), /eat-soil-bank|data:image/);
       await inside("#bank-card");
       assert.deepEqual(await bounds(),near);
       await capture("card");

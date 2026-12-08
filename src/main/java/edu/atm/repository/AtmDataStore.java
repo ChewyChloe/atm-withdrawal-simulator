@@ -97,29 +97,24 @@ public class AtmDataStore {
         resetToSeedData();
     }
 
-    /** 重置為預設種子資料（涵蓋不同使用者身份、單筆上限、帳戶狀態與初始鈔票庫存） */
+    /** 重置為預設種子資料（一般帳戶、凍結帳戶與初始鈔票庫存） */
     public synchronized void resetToSeedData() {
-        // 顧客與對應資格（使用者身份）
         List<Customer> seedCustomers = List.of(
-                new Customer(1L, "張宜靜（一般戶）", "A123456789", "STANDARD"),
-                new Customer(2L, "王小明（學生戶）", "B234567890", "STUDENT"),
-                new Customer(3L, "異常凍結測試戶", "C345678901", "RESTRICTED")
+                new Customer(1L, "張宜靜", "A123456789"),
+                new Customer(2L, "異常凍結測試戶", "C345678901")
         );
 
-        // 帳戶資料：單日上限統一 20,000 (BR-01)，依個人資格區分單筆上限（一般戶 20,000 / 學生戶 10,000）
+        // 帳戶資料：單日上限統一 20,000 (BR-01)
         List<Account> seedAccounts = List.of(
                 new Account("000012342026", 1L, "DEMO-01", "ACTIVE",
-                        50_000L, Account.DEFAULT_DAILY_LIMIT, 20_000L, 0L, null, null),
-                new Account("000056782027", 2L, "DEMO-02", "ACTIVE",
-                        12_000L, Account.DEFAULT_DAILY_LIMIT, 10_000L, 0L, null, null),
-                new Account("000099992027", 3L, "DEMO-01", "FROZEN",
-                        30_000L, Account.DEFAULT_DAILY_LIMIT, 20_000L, 0L, null, null)
+                        50_000L, Account.DEFAULT_DAILY_LIMIT, 0L, null, null),
+                new Account("000099992027", 2L, "DEMO-01", "FROZEN",
+                        30_000L, Account.DEFAULT_DAILY_LIMIT, 0L, null, null)
         );
 
         // 金融卡資料（預設 PIN 皆為 "1234"，以 SHA-256 雜湊儲存）
         List<AtmCard> seedCards = List.of(
                 new AtmCard("soil", "4000-1111-2222-2026", "1234", "ACTIVE", "000012342026"),
-                new AtmCard("ridge", "5000-3333-4444-2027", "1234", "ACTIVE", "000056782027"),
                 new AtmCard("frozen", "4000-9999-8888-2027", "1234", "ACTIVE", "000099992027")
         );
 

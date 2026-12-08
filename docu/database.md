@@ -32,18 +32,16 @@
 | `customer_id` | `BIGINT` | `PK` | 顧客編號 |
 | `customer_name` | `VARCHAR(64)` | `NOT NULL` | 顧客姓名 |
 | `id_number` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | 身分證字號 |
-| `identity_type` | `VARCHAR(32)` | `NOT NULL` | 使用者身份／對應資格：`STANDARD`（一般戶）、`STUDENT`（學生戶）、`VIP`（貴賓戶）、`RESTRICTED`（受限戶） |
 
 ### 2.2 `accounts`（帳戶、餘額與提款限額表）
 | 欄位名稱 | 型態 | 鍵值 / 約束 | 說明 |
 | :--- | :--- | :--- | :--- |
 | `account_number` | `VARCHAR(32)` | `PK` | 銀行帳號 |
 | `customer_id` | `BIGINT` | `NOT NULL`, `UNIQUE`, `FK -> customers.customer_id` | 所屬顧客編號，每位顧客最多一個帳戶 |
-| `bank_code` | `VARCHAR(16)` | `NOT NULL` | 發卡行代碼（`DEMO-01` 本行、`DEMO-02` 他行） |
+| `bank_code` | `VARCHAR(16)` | `NOT NULL` | 發卡行代碼（展示資料皆為 `DEMO-01`；依 BR-06 不區分跨行） |
 | `account_status` | `VARCHAR(16)` | `NOT NULL` | 帳戶狀態：`ACTIVE`（正常）、`FROZEN`（凍結）、`CLOSED`（結清） |
 | `balance` | `BIGINT` | `NOT NULL` | 可用餘額（新台幣整數元） |
 | `daily_limit` | `BIGINT` | `NOT NULL` | 單日累計提款上限（依 BR-01 預設 `20,000`） |
-| `per_transaction_limit` | `BIGINT` | `NOT NULL` | 每人／各身份的單筆提款上限（如一般戶 `20,000`、學生戶 `10,000`） |
 | `daily_withdrawn_amount` | `BIGINT` | `NOT NULL` | 最後提款當日累計已提領金額 |
 | `last_withdrawal_date` | `DATE` | `NULLABLE` | 最後提款日期（供跨日歸零判斷） |
 | `last_withdrawal_time` | `TIMESTAMP` | `NULLABLE` | 精確最後提款時間（時分秒） |
@@ -52,7 +50,7 @@
 | 欄位名稱 | 型態 | 鍵值 / 約束 | 說明 |
 | :--- | :--- | :--- | :--- |
 | `card_number` | `VARCHAR(32)` | `PK` | 金融卡號 |
-| `card_id` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | 系統／前端卡片識別碼（`soil`、`ridge`、`frozen`） |
+| `card_id` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE` | 系統／前端卡片識別碼（`soil`、`frozen`） |
 | `pin_hash` | `VARCHAR(64)` | `NOT NULL` | PIN 密碼之 SHA-256 雜湊值（不明碼儲存） |
 | `card_status` | `VARCHAR(16)` | `NOT NULL` | 卡片狀態：`ACTIVE`（正常）、`LOCKED`（鎖定） |
 | `fail_count` | `INT` | `NOT NULL` | 連續密碼輸入錯誤次數 |
@@ -90,8 +88,8 @@
 1. **密碼保護與錯誤鎖卡（`AuthenticationService` + `AtmCard`）**
    * 卡片建立或呼叫 `changePin()` 時，PIN 一律經 SHA-256 轉為 64 字元十六進位雜湊值寫入 `atm_cards.pin_hash`。
    * 每次驗證錯誤即累加 `fail_count` 並立即呼叫 `saveCard()` 持久化；連續錯誤達 3 次自動將 `card_status` 更新為 `LOCKED`；依 BR-07 不新增交易紀錄。驗證成功則將 `fail_count` 歸零並存檔。
-2. **使用者資格、個人單筆上限與單日 20,000 限額（`Account` + `DailyLimitPolicy` + `WithdrawalService`）**
-   * 提款前置檢核依固定順序執行：**帳戶狀態（僅 `ACTIVE` 可領） $\rightarrow$ 金額為正整數且 100 倍數 $\rightarrow$ 個人單筆上限（`per_transaction_limit`） $\rightarrow$ 單日累計上限（`daily_limit`，預設 20,000） $\rightarrow$ 帳戶餘額 $\rightarrow$ ATM 機台鈔票庫存與百鈔降級判斷**。
+2. **帳戶狀態與單日 20,000 限額（`Account` + `DailyLimitPolicy` + `WithdrawalService`）**
+   * 提款前置檢核依固定順序執行：**帳戶狀態（僅 `ACTIVE` 可領） $\rightarrow$ 金額為正整數且 100 倍數 $\rightarrow$ 單日累計上限（`daily_limit`，預設 20,000） $\rightarrow$ 帳戶餘額 $\rightarrow$ ATM 機台鈔票庫存與百鈔降級判斷**。
    * 跨日判斷由 `getEffectiveDailyWithdrawn(LocalDate today)` 處理：若 `last_withdrawal_date` 為空或不等於今日，當日已提領金額自動視為 `0`。
 3. **退卡前扣款與建檔，取卡後吐鈔（`AtmSessionManager` + `WithdrawalService`）**
    * 檢核通過後先更新帳戶並建立 `PENDING` 交易紀錄，再退卡。確認取卡後才扣除鈔票庫存並將交易標記為 `SUCCESS`。未取卡逾時或出鈔前發現無法配鈔時，退回本次扣款並將原交易標記為 `FAILED`。
@@ -103,11 +101,10 @@
 
 程式首次啟動且資料表為空時，由 `AtmDataStore.resetToSeedData()` 自動寫入：
 
-| 卡片 ID | 顧客姓名 | 使用者資格 | 帳號 | 帳戶狀態 | 初始餘額 | 單筆上限 | 單日上限 |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `soil` | 張宜靜（一般戶） | `STANDARD` | `000012342026` | `ACTIVE` | `50,000` | `20,000` | `20,000` |
-| `ridge` | 王小明（學生戶） | `STUDENT` | `000056782027` | `ACTIVE` | `12,000` | `10,000` | `20,000` |
-| `frozen` | 異常凍結測試戶 | `RESTRICTED` | `000099992027` | `FROZEN` | `30,000` | `20,000` | `20,000` |
+| 卡片 ID | 顧客姓名 | 帳號 | 帳戶狀態 | 初始餘額 | 單日上限 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `soil` | 張宜靜 | `000012342026` | `ACTIVE` | `50,000` | `20,000` |
+| `frozen` | 異常凍結測試戶 | `000099992027` | `FROZEN` | `30,000` | `20,000` |
 
 * **ATM 機台初始庫存**：`ATM-DEMO-01`，千元鈔 `50` 張 ＋ 百元鈔 `50` 張（共 `55,000` 元）。
 

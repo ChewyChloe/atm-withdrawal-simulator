@@ -161,7 +161,7 @@ const s=(t,id,op,expected,fn)=>t.step(id,op,expected,fn);
 async function transaction(t, width) {
   const {page,click,heading,input,key,stable,scale,drag,shot,view,animation}=t;
   const alternate=width===1440;
-  const card=alternate?"ridge":"soil";
+  const card="soil";
   let near, selectedAmount, processingVerified;
   const physical=()=>page.locator(".machine").boundingBox();
   await s(t,"F01","開啟入口","待機、無頁面捲軸、Logo 等比",async()=>{
@@ -181,7 +181,7 @@ async function transaction(t, width) {
     const ratio=near.width/near.height;assert(Math.abs(ratio-812/1188)<.002);
     return "鏡頭比例 "+(await scale()).toFixed(3)+"，操作區與硬體保持在畫面內";
   });
-  await s(t,alternate?"F42":"F04","辨識並選擇"+(alternate?"他行卡":"本行卡"),"正式卡面可見且可拖曳",async()=>{
+  await s(t,alternate?"F42":"F04","辨識並選擇本行卡","正式卡面可見且可拖曳",async()=>{
     await page.locator(`.test-card[data-card="${card}"]`).hover();
     assert(await page.locator(`.test-card[data-card="${card}"] img`).evaluate(i=>i.complete&&i.naturalWidth>0));
   });
@@ -250,7 +250,7 @@ async function transaction(t, width) {
     await s(t,"F29","對照明細與 Java 回應","金額與時間相符，使用遮罩帳號",async()=>{
       const detail=page.locator(".receipt-fields");
       assert.match(await detail.innerText(),/100 新土幣/);
-      assert.match(await detail.innerText(),/0000\*{4}2027/);
+      assert.match(await detail.innerText(),/0000\*{4}2026/);
       const data=await view();
       if(data){const date=new Intl.DateTimeFormat("zh-TW",{dateStyle:"short",timeZone:"Asia/Taipei"}).format(new Date(data.transactionTime));assert((await detail.innerText()).includes(date));}
     });
@@ -262,7 +262,7 @@ async function transaction(t, width) {
     await heading("歡迎使用吃土銀行 ATM");await page.waitForFunction(()=>cameraReturnSamples.some(a=>a>1.04&&a<1.37));
   });
   await s(t,"F41","等待拉遠完成","待機比例為 1",async()=>{await stable();assert.equal(await scale(),1);});
-  if(alternate)await s(t,"F43","他行交易完成後檢查","從插卡到領取、明細及退卡全程完成",async()=>{await heading("歡迎使用吃土銀行 ATM");assert(await page.locator('.test-card[data-card="ridge"]').isVisible());});
+  if(alternate)await s(t,"F43","交易完成後檢查","從插卡到領取、明細及退卡全程完成",async()=>{await heading("歡迎使用吃土銀行 ATM");assert(await page.locator('.test-card[data-card="soil"]').isVisible());});
 }
 
 async function pinExceptions(t) {
@@ -327,7 +327,7 @@ async function amountExceptions(t) {
   await click(/重新輸入金額/);
   await s(t,"E14","自訂金額 60,000","顯示實際拒絕原因",async()=>{
     await t.choose(60000);await heading("無法提款");
-    assert.match(await page.locator("#stage .caption").innerText(),t.offline?/餘額不足/:/單筆提款上限/);
+    assert.match(await page.locator("#stage .caption").innerText(),t.offline?/餘額不足/:/每日提款限額/);
   });
   await click(/重新輸入金額/);await t.choose(1000);await heading("請確認提款資訊");
   await click("不用換鈔 Keep denominations");

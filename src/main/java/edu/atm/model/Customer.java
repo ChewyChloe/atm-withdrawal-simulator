@@ -17,26 +17,17 @@ public class Customer {
     @Column(nullable = false, unique = true, length = 32)
     private String idNumber;
 
-    /** 使用者身份／對應資格：STANDARD, STUDENT, VIP, RESTRICTED */
-    @Column(nullable = false, length = 32)
-    private String identityType = "STANDARD";
-
     public Customer() {}
 
     public Customer(Long customerId, String customerName, String idNumber) {
-        this(customerId, customerName, idNumber, "STANDARD");
-    }
-
-    public Customer(Long customerId, String customerName, String idNumber, String identityType) {
         this.customerId = customerId;
         this.customerName = customerName;
         this.idNumber = idNumber;
-        this.identityType = identityType;
     }
 
     public String getCustomerInfo() {
-        return String.format("Customer[id=%d, name=%s, idNumber=%s, identity=%s]",
-                customerId, customerName, idNumber, identityType);
+        return String.format("Customer[id=%d, name=%s, idNumber=%s]",
+                customerId, customerName, idNumber);
     }
 
     public Long getCustomerId() { return customerId; }
@@ -47,7 +38,4 @@ public class Customer {
 
     public String getIdNumber() { return idNumber; }
     public void setIdNumber(String idNumber) { this.idNumber = idNumber; }
-
-    public String getIdentityType() { return identityType; }
-    public void setIdentityType(String identityType) { this.identityType = identityType; }
 }
