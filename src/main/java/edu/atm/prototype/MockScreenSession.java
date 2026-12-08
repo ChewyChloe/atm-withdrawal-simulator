@@ -31,7 +31,7 @@ public final class MockScreenSession {
                                  String reference, String result, Long availableBalance) {}
 
     public record View(String screen, Long amount, Long balance, int remainingSeconds,
-                       String scenario, long[] quickAmounts, boolean mock, String cardId, List<Banknote> cashBundle, java.time.Instant transactionTime, boolean canExchangeThousand, Long fee, boolean withdrawalReady, ReceiptDetails receiptDetails, String message) {}
+                       String scenario, long[] quickAmounts, boolean mock, String cardId, List<Banknote> cashBundle, java.time.Instant transactionTime, boolean canExchangeThousand, Long fee, boolean withdrawalReady, ReceiptDetails receiptDetails, String message, boolean balanceInquiry, boolean paperReady) {}
 
     public synchronized View view() {
         long now = clock.millis();
@@ -51,7 +51,7 @@ public final class MockScreenSession {
         }
         int remaining = screen.equals("card") ? (int)Math.max(0, (deadline - now + 999) / 1000) : 0;
         return new View(screen, amount, reveal && screen.equals("menu") ? MockSettings.BALANCE : null,
-                remaining, scenario, MockSettings.QUICK_AMOUNTS.clone(), true, cardId, screen.equals("cash") ? planCashBundle() : List.of(), transactionTime, screen.equals("confirm") && canExchangeThousand(), receiptFee(), withdrawalReady, receiptDetails(), "insufficient".equals(screen) ? "帳戶餘額不足。" : message);
+                remaining, scenario, MockSettings.QUICK_AMOUNTS.clone(), true, cardId, screen.equals("cash") ? planCashBundle() : List.of(), transactionTime, screen.equals("confirm") && canExchangeThousand(), receiptFee(), withdrawalReady, receiptDetails(), "insufficient".equals(screen) ? "帳戶餘額不足。" : message, false, false);
     }
 
     private Long receiptFee() {

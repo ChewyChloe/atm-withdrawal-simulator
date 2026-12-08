@@ -42,7 +42,8 @@ public class AtmSessionManager {
     private long deadline;
     private boolean exchangeThousand;
     private boolean withdrawalReady;
-    private boolean revealBalance;
+    private BalanceService.BalanceResult balanceInquiry;
+    private boolean paperReady;
 
     private List<MockScreenSession.Banknote> dispensedNotes = List.of();
     private TransactionRecord lastTransactionRecord;
@@ -95,14 +96,10 @@ public class AtmSessionManager {
                 ? (int) Math.max(0, (deadline - now + 999) / 1000)
                 : 0;
 
-        Long visibleBalance = (revealBalance && "menu".equals(screen) && currentAccount != null)
-                ? balanceService.checkBalance(currentAccount, today()).balance()
-                : null;
-
         return new MockScreenSession.View(
                 screen,
                 amount,
-                visibleBalance,
+                null,
                 remaining,
                 scenario,
                 QUICK_AMOUNTS.clone(),
@@ -114,7 +111,9 @@ public class AtmSessionManager {
                 receiptFee(),
                 withdrawalReady,
                 receiptDetails(),
-                lastMessage
+                lastMessage,
+                balanceInquiry != null,
+                paperReady
         );
     }
 
@@ -130,8 +129,10 @@ public class AtmSessionManager {
             case "submitPin" -> handleSubmitPin(pinInput);
             case "balance" -> {
                 if ("menu".equals(screen) && currentAccount != null) {
-                    revealBalance = !revealBalance;
-                    state = revealBalance ? AtmState.CHECKING_BALANCE : AtmState.SELECTING_SERVICE;
+                    balanceInquiry = balanceService.checkBalance(currentAccount, today());
+                    receiptCardId = cardId;
+                    transactionTime = clock.instant();
+                    open("receipt", AtmState.CHECKING_BALANCE);
                 }
             }
             case "withdraw" -> {
@@ -166,18 +167,28 @@ public class AtmSessionManager {
             }
             case "printReceipt" -> {
                 if ("receipt".equals(screen)) {
-                    markReceiptPrinted();
+                    if (balanceInquiry == null) markReceiptPrinted();
                     open("printingReceipt", AtmState.DISPENSING_AND_RECEIPT);
                 }
             }
+            case "receiptDispensed" -> {
+                if (balanceInquiry != null && "printingReceipt".equals(screen)) {
+                    paperReady = true;
+                    open("card", AtmState.EJECTING_CARD);
+                }
+            }
             case "takeReceipt" -> {
-                if ("printingReceipt".equals(screen)) {
+                if (paperReady) {
+                    paperReady = false;
+                    if ("complete".equals(screen)) clearWithdrawal();
+                } else if (balanceInquiry == null && "printingReceipt".equals(screen)) {
                     open("complete", AtmState.SESSION_ENDED);
                 }
             }
             case "skipPrint" -> {
                 if ("receipt".equals(screen)) {
-                    open("complete", AtmState.SESSION_ENDED);
+                    if (balanceInquiry != null) open("card", AtmState.EJECTING_CARD);
+                    else open("complete", AtmState.SESSION_ENDED);
                 }
             }
             case "more", "done" -> { }
@@ -365,13 +376,13 @@ public class AtmSessionManager {
     }
 
     private Long receiptFee() {
-        if (!"receipt".equals(screen) && !"printingReceipt".equals(screen)) return null;
+        if (balanceInquiry != null || (!"receipt".equals(screen) && !"printingReceipt".equals(screen))) return null;
         if (lastTransactionRecord != null) return lastTransactionRecord.getFee();
         return currentAccount != null ? withdrawalService.calculateFee(currentAccount) : 0L;
     }
 
     private MockScreenSession.ReceiptDetails receiptDetails() {
-        if (!List.of("receipt", "printingReceipt").contains(screen) || receiptCardId == null) {
+        if ((!paperReady && !List.of("receipt", "printingReceipt").contains(screen)) || receiptCardId == null) {
             return null;
         }
         String issuerCode = currentAccount != null ? currentAccount.getBankCode() : "DEMO-01";
@@ -382,15 +393,17 @@ public class AtmSessionManager {
                 "吃土銀行展示點",
                 WithdrawalService.OPERATOR_BANK_CODE,
                 issuerCode,
-                maskedAcc,
-                ownCard ? "提款" : "跨行提款",
+                balanceInquiry != null ? balanceInquiry.maskedAccount() : maskedAcc,
+                balanceInquiry != null ? "餘額查詢" : ownCard ? "提款" : "跨行提款",
                 transactionReference,
                 "交易成功",
-                lastBalanceAfterTx
+                balanceInquiry != null ? balanceInquiry.balance() : lastBalanceAfterTx
         );
     }
 
     private void clearWithdrawal() {
+        balanceInquiry = null;
+        paperReady = false;
         withdrawalReady = false;
         amount = null;
         exchangeThousand = false;
@@ -405,10 +418,10 @@ public class AtmSessionManager {
     private void open(String nextScreen, AtmState nextState) {
         this.screen = nextScreen;
         this.state = nextState;
-        if (List.of("standby", "complete", "cancelled", "timeout", "cardTimeout", "failure").contains(nextScreen)) {
+        if (List.of("standby", "cancelled", "timeout", "cardTimeout", "failure").contains(nextScreen)
+                || ("complete".equals(nextScreen) && !paperReady)) {
             clearWithdrawal();
         }
-        this.revealBalance = false;
         long duration = switch (nextScreen) {
             case "card" -> CARD_TIMEOUT_SECONDS * 1000L;
             case "processing" -> PROCESS_MILLIS;

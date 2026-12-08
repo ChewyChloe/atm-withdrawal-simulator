@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.TestPropertySource;
 
 import java.time.LocalDate;
@@ -48,6 +49,15 @@ class AtmDatabaseIntegrationTest {
         Customer studentUser = customerRepository.findById(2L).orElseThrow();
         assertEquals("STANDARD", standardUser.getIdentityType());
         assertEquals("STUDENT", studentUser.getIdentityType());
+    }
+
+    @Test
+    void h2RejectsSecondAccountForSameCustomer() {
+        var secondAccount = new Account("000088881234", 1L, "DEMO-01", "ACTIVE",
+                1_000L, 20_000L, 0L, null);
+        assertThrows(DataIntegrityViolationException.class,
+                () -> accountRepository.saveAndFlush(secondAccount));
+        assertEquals(3, accountRepository.count());
     }
 
     @Test

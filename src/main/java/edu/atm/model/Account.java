@@ -4,19 +4,21 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "accounts")
+@Table(name = "accounts", uniqueConstraints =
+        @UniqueConstraint(name = "uk_accounts_customer_id", columnNames = "customer_id"))
 public class Account {
     public static final long DEFAULT_DAILY_LIMIT = 20_000L; // BR-01 預設每日上限
 
@@ -28,7 +30,7 @@ public class Account {
     private Long customerId;
 
     @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id", insertable = false, updatable = false,
             foreignKey = @ForeignKey(name = "fk_accounts_customer"))
     private Customer customer;

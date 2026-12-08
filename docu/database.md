@@ -38,7 +38,7 @@
 | 欄位名稱 | 型態 | 鍵值 / 約束 | 說明 |
 | :--- | :--- | :--- | :--- |
 | `account_number` | `VARCHAR(32)` | `PK` | 銀行帳號 |
-| `customer_id` | `BIGINT` | `FK -> customers.customer_id` | 所屬顧客編號 |
+| `customer_id` | `BIGINT` | `NOT NULL`, `UNIQUE`, `FK -> customers.customer_id` | 所屬顧客編號，每位顧客最多一個帳戶 |
 | `bank_code` | `VARCHAR(16)` | `NOT NULL` | 發卡行代碼（`DEMO-01` 本行、`DEMO-02` 他行） |
 | `account_status` | `VARCHAR(16)` | `NOT NULL` | 帳戶狀態：`ACTIVE`（正常）、`FROZEN`（凍結）、`CLOSED`（結清） |
 | `balance` | `BIGINT` | `NOT NULL` | 可用餘額（新台幣整數元） |

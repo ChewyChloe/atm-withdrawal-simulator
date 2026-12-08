@@ -5,6 +5,7 @@ const cameraScreen = cameraMachine.querySelector(".bezel");
 const cameraCash = cameraMachine.querySelector(".cash-mask");
 const cameraWallet = cameraMachine.querySelector(".wallet");
 let cameraFocused = false;
+let cameraInserting = false;
 
 function frameCamera() {
   if (!cameraFocused) {
@@ -15,8 +16,11 @@ function frameCamera() {
   const width = cameraViewport.clientWidth;
   const height = cameraViewport.clientHeight;
   // Layout coordinates stay unscaled even while the camera transition is running.
-  const left = cameraMachine.offsetLeft + cameraScreen.offsetLeft;
-  const right = cameraMachine.offsetLeft + cameraWallet.offsetLeft + cameraWallet.offsetWidth;
+  const centerCabinet = !cameraInserting && matchMedia("(max-width:760px) and (orientation:portrait)").matches;
+  const left = cameraMachine.offsetLeft + (centerCabinet ? 0 : cameraScreen.offsetLeft);
+  const right = cameraMachine.offsetLeft + (centerCabinet
+    ? cameraMachine.offsetWidth
+    : cameraWallet.offsetLeft + cameraWallet.offsetWidth);
   const top = cameraMachine.offsetTop + cameraScreen.offsetTop;
   const bottom = cameraMachine.offsetTop + cameraCash.offsetTop + cameraCash.offsetHeight;
   const margin = Math.min(24, height * .02);
@@ -32,8 +36,10 @@ function frameCamera() {
 function updateCamera(screen) {
   // The adapters decide when a session returns to standby. The camera only follows.
   const focused = screen !== "standby";
-  if (cameraFocused === focused) return;
+  const inserting = screen === "insert";
+  if (cameraFocused === focused && cameraInserting === inserting) return;
   cameraFocused = focused;
+  cameraInserting = inserting;
   cameraWorld.dataset.view = focused ? "interaction" : "idle";
   frameCamera();
 }

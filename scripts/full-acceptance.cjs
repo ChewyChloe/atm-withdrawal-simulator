@@ -206,8 +206,6 @@ async function transaction(t, width) {
     assert.deepEqual(await physical(),near);assert.equal(await page.getByRole("button",{name:/未開放/}).count(),6);
     assert(await page.locator("#stage").evaluate(el=>el.scrollHeight<=el.clientHeight+1));
   });
-  await s(t,"F14","點顯示餘額","顯示 50,000 新土幣",async()=>{await click(/顯示餘額/);await page.getByRole("button",{name:/隱藏餘額/}).waitFor();assert.match(await page.locator(".balance").innerText(),/50,000/);});
-  await s(t,"F15","點隱藏餘額","餘額重新遮蔽",async()=>{await click(/隱藏餘額/);await page.getByRole("button",{name:/顯示餘額/}).waitFor();assert.match(await page.locator(".balance").innerText(),/\*{4}/);});
   await s(t,"F16","選擇提款","進入快速提款金額畫面",async()=>{await click(/提款.*Withdrawal/);await heading("請選擇提款金額");});
   await s(t,"F17","選擇 1,000 預設金額","確認畫面顯示 1,000",async()=>{await click("1,000 新土幣");await heading("請確認提款資訊");assert.match(await page.locator(".receipt").innerText(),/1,000/);});
   await s(t,"F20","按返回並重新選提款","返回選單，可重新選金額",async()=>{await click("不用換鈔 Keep denominations");await click("返回 Back");await heading("選擇服務");});
@@ -277,7 +275,7 @@ async function pinExceptions(t) {
   await s(t,"E02","把卡拖到非卡槽區","落點無有效卡槽高亮",async()=>{await drag("soil",false,true);await heading("請插入金融卡");});
   await s(t,"E03","放開後檢查卡片","回到原位",async()=>assert.deepEqual(await card.boundingBox(),original));
   await drag("soil");await heading("請輸入 PIN 碼");
-  await s(t,"E05","空白 PIN 按確認","提示請先輸入數字",async()=>{await click("繼續 Continue");assert.match(await page.locator("#notice").innerText(),/請先輸入數字/);});
+  await s(t,"E05","空白 PIN 按確認","提示請先輸入數字",async()=>{await click("繼續 Continue");assert.equal(await page.locator("input + #entry-notice").innerText(),"請先輸入數字");});
   await s(t,"E06","輸入錯誤 PIN","提示 PIN 碼錯誤",async()=>{await t.pin("9999");await heading("請取回您的金融卡");});
   await t.takeCard();await t.idle();await t.begin();
   await s(t,"E09","PIN 輸入期間按實體取消","取消交易並等待退卡",t.cancel);
@@ -285,10 +283,39 @@ async function pinExceptions(t) {
   await s(t,"E32","完成退卡後重新開始","可再次插卡並輸入 PIN",async()=>{await t.begin();await heading("請輸入 PIN 碼");});
 }
 
+async function balanceAcceptance(t) {
+  const {page,click,heading,view}=t;
+  for(const print of [true,false]){
+    await t.begin();await t.pin();
+    await s(t,print?"B01":"B03","選擇查詢餘額","顯示遮蔽的查詢明細且沒有交易序號",async()=>{
+      await click("查詢餘額 Check balance");
+      await heading("餘額查詢明細");
+      assert.match(await page.locator(".receipt-balance").innerText(),/\*{8}/);
+      assert.equal(await page.getByText("交易序號",{exact:true}).count(),0);
+      const data=await view();if(data)assert.equal(data.receiptDetails.reference,null);
+    });
+    await s(t,print?"B02":"B04","選擇是否列印","印出時無需取紙即可退卡",async()=>{
+      await click(print?"列印明細表 Print receipt":"不列印明細表 No receipt");
+      await heading("請取回您的金融卡");
+      assert(await page.locator("#banknotes").isHidden());
+      assert.equal(await page.locator("#printed-slip").isVisible(),print);
+      if(print) await t.shot("balance-paper-and-card");
+      await t.takeCard();
+      if(print){
+        await click("查看明細表");
+        assert(await page.locator(".paper-center").isVisible());
+        await t.shot("balance-paper-after-card");
+        await click("收起明細表");
+      }
+    });
+    await t.idle();
+  }
+}
+
 async function amountExceptions(t) {
   const {page,click,heading,input,shot}=t;
   await t.begin();await t.pin();await t.custom();
-  const message=async()=>assert.match(await page.locator("#notice").innerText(),/請先輸入數字/);
+  const message=async()=>assert.equal(await page.locator("input + #entry-notice").innerText(),"請先輸入數字");
   await s(t,"E10","空白金額確認","不提交金額",async()=>{await click("確認金額 Confirm amount");await message();});
   await s(t,"E11","輸入 0 確認","拒絕零元",async()=>{await t.choose(0);await message();});
   await s(t,"E12","輸入字母後確認","非數字被濾除",async()=>{await input("提款金額").fill("abc");assert.equal(await input("提款金額").inputValue(),"");await click("確認金額 Confirm amount");await message();});
@@ -392,11 +419,13 @@ async function soundAcceptance(t) {
   try {
     const modes=process.env.ATM_MODE ? [process.env.ATM_MODE] : ["java","offline"];
     const results=await Promise.allSettled(modes.map(async mode=>{
+      if(process.env.ATM_SUITE==="balance"){await run(browser,mode,1366,768,"balance",balanceAcceptance);return;}
       if(process.env.ATM_SUITE==="audio"){await run(browser,mode,1366,768,"audio",soundAcceptance);return;}
       if(process.env.ATM_SUITE==="amount"){await run(browser,mode,1366,768,"amount-exceptions",amountExceptions);return;}
       if(process.env.ATM_SUITE==="wide"){await run(browser,mode,1920,1080,"transaction",t=>transaction(t,1920));return;}
       if(process.env.ATM_SUITE==="device"){await run(browser,mode,1366,768,"device-exceptions",deviceExceptions);return;}
       for(const [w,h] of [[1366,768],[1440,900],[1920,1080]])await run(browser,mode,w,h,"transaction",t=>transaction(t,w));
+      await run(browser,mode,1366,768,"balance",balanceAcceptance);
       await run(browser,mode,1366,768,"pin-exceptions",pinExceptions);
       await run(browser,mode,1366,768,"amount-exceptions",amountExceptions);
       await run(browser,mode,1366,768,"device-exceptions",deviceExceptions);

@@ -30,7 +30,7 @@ function createReceiptFields(view, forScreen = false) {
     ["帳戶餘額", data.availableBalance == null ? "未提供" : money(data.availableBalance)],
     ["交易時間", formatTransactionDate(view.transactionTime)],
     ["交易序號", data.reference],
-  ];
+  ].filter(([label]) => !view.balanceInquiry || !["交易金額", "手續費", "交易序號"].includes(label));
   for (const [label,value] of fields) {
     const row = document.createElement("div");
     if (forScreen && label === "交易結果") row.className = "receipt-result";
@@ -81,8 +81,7 @@ const buttonEnglish = new Map([
   ["確認提款", "Confirm withdrawal"],
   ["清除", "Clear"],
   ["退格", "Backspace"],
-  ["顯示餘額", "Show balance"],
-  ["隱藏餘額", "Hide balance"],
+  ["查詢餘額", "Check balance"],
   ["其他金額", "Other amount"],
   ["重新輸入", "Try again"],
   ["重新輸入金額", "Enter another amount"],
@@ -158,11 +157,20 @@ function quick(container, amounts) {
     container.append(button(money(n), () => act("select", n)));
 }
 function entry(pin) {
-  stage.innerHTML = `<div class="split"><section><h1>${pin ? "請輸入 PIN 碼" : "請輸入提款金額"}</h1><p class="caption">${pin ? "請勿輸入真實金融卡密碼" : `金額單位：${currency}`}</p><input class="entry" aria-label="${pin ? "PIN 碼" : "提款金額"}" type="${pin ? "password" : "text"}" inputmode="numeric" autocomplete="off" maxlength="${pin ? 12 : 9}"></section><div class="keypad" aria-label="數字鍵盤"></div></div>`;
+  stage.innerHTML = `<div class="split"><section><h1>${pin ? "請輸入 PIN 碼" : "請輸入提款金額"}</h1><p class="caption">${pin ? "請勿輸入真實金融卡密碼" : `金額單位：${currency}`}</p><input class="entry" aria-label="${pin ? "PIN 碼" : "提款金額"}" type="${pin ? "password" : "text"}" inputmode="numeric" autocomplete="off" maxlength="${pin ? 12 : 9}" aria-describedby="entry-notice"><p id="entry-notice" role="alert"></p></section><div class="keypad" aria-label="數字鍵盤"></div></div>`;
   const input = stage.querySelector("input"),
     keys = stage.querySelector(".keypad");
+  const entryNotice = stage.querySelector("#entry-notice");
+  const isValidEntry = () => input.value !== "" && (pin || Number(input.value) > 0);
+  function clearEntryNotice() {
+    if (isValidEntry()) {
+      entryNotice.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
+  }
   input.oninput = () => {
     input.value = input.value.replace(/\D/g, "").slice(0, pin ? 12 : 9);
+    clearEntryNotice();
   };
   for (const k of [
     "1",
@@ -188,13 +196,15 @@ function entry(pin) {
               : k === "退格"
                 ? input.value.slice(0, -1)
                 : (input.value + k).slice(0, pin ? 12 : 9);
+          clearEntryNotice();
         },
         k.length > 1 ? "utility" : "",
       ),
     );
   const submit = () => {
-    if (!input.value || (!pin && Number(input.value) <= 0)) {
-      notice.textContent = "請先輸入數字";
+    if (!isValidEntry()) {
+      entryNotice.textContent = "請先輸入數字";
+      input.setAttribute("aria-invalid", "true");
       return;
     }
     const pinInput = pin ? input.value : undefined;
@@ -278,7 +288,7 @@ function render(v) {
       spacer.className = "spacer";
       dock.append(
         spacer,
-        button(v.balance === null ? "顯示餘額" : "隱藏餘額", () =>
+        button("查詢餘額", () =>
           act("balance"),
         ),
         button("取消 / 退卡", () => act("cancel"), "cancel"),
@@ -398,6 +408,7 @@ function render(v) {
         <header class="receipt-brand"><img src="/assets/brand/eat-soil-bank-logo.svg" alt="">吃土銀行</header>
         <h1 class="receipt-title">交易明細</h1>
       </article>`;
+      stage.querySelector(".receipt-title").textContent = v.balanceInquiry ? "餘額查詢明細" : "交易明細";
       stage.querySelector(".receipt-panel").append(createReceiptFields(v, true));
       dock.append(
         button("列印明細表", () => act("printReceipt")),
@@ -419,7 +430,8 @@ async function poll() {
       !current ||
       v.screen !== current.screen ||
       ["processing", "card"].includes(v.screen) ||
-      v.balance !== current.balance
+      v.balance !== current.balance ||
+      v.paperReady !== current.paperReady
     )
       render(v);
   } catch (e) {

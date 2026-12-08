@@ -2,13 +2,15 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const dimensions = [[1024,600],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]];
+const mobile = process.env.ATM_MOBILE === "1";
+const dimensions = mobile ? [[360,740],[390,844],[430,932],[515,760]]
+  : [[1024,600],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]];
 const base = process.env.ATM_BASE_URL || "http://127.0.0.1:18080";
 const preview = process.env.ATM_PREVIEW;
 const evidence = process.env.ATM_CAPTURE;
 
 async function checkFlow(browser, width, height, offline, index, receipt) {
-  const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:evidence ? 2 : 1,offline,reducedMotion:"reduce"});
+  const page = await browser.newPage({viewport:{width,height},deviceScaleFactor:evidence ? 2 : 1,offline,isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce"});
   const label = `${offline ? "offline" : "java"}-${width}x${height}`;
   const main = receipt === index % 2;
   const errors = [];
@@ -67,18 +69,36 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     else await page.goto(base,{waitUntil:"domcontentloaded"});
     await h("是否開始使用 ATM？",{timeout:15000});
     await centered(".start-panel");
-    await verify("01-start",[".start-panel",".bank-sign"]);
+    await verify("01-start",mobile ? [".start-panel"] : [".start-panel",".bank-sign"]);
     await click("開始使用 Start");
     await h("請插入金融卡");
     await verify("02-insert",[".bezel","#reader","#wallet","#physical-keys",".cash-mask"]);
     const card=page.locator(`.test-card[data-card=${index % 2 ? "ridge":"soil"}]`);
     const source=await card.boundingBox(), target=await page.locator("#reader").boundingBox();
-    await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
-    await page.mouse.down();
-    await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:10});
-    await page.mouse.up();
+    const from = {x:source.x+source.width/2,y:source.y+source.height/2};
+    const to = {x:target.x+target.width/2,y:target.y+target.height/2};
+    if (mobile) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[from]});
+      for (let step=1; step<=10; step++) {
+        const x=from.x+(to.x-from.x)*step/10;
+        const y=from.y+(to.y-from.y)*step/10;
+        await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y}]});
+      }
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await cdp.detach();
+    } else {
+      await page.mouse.move(from.x,from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x,to.y,{steps:10});
+      await page.mouse.up();
+    }
     await h("請輸入 PIN 碼");
     await verify("03-pin",[".entry",".keypad","#physical-keys"]);
+    if (mobile) {
+      const cabinet = await page.locator(".machine").boundingBox();
+      assert(Math.abs(cabinet.x + cabinet.width / 2 - width / 2) < 1, label + " cabinet is not centered after insertion");
+    }
     const widths=await page.locator(".keypad button").evaluateAll(keys=>keys.map(key=>key.getBoundingClientRect().width));
     assert(Math.max(...widths)-Math.min(...widths)<1);
 
@@ -95,6 +115,13 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
     await key("確認").click();
     await h("選擇服務");
     await verify("04-menu",[".balance",".service-grid"]);
+    const quickColumn = await page.locator(".quick-column").boundingBox();
+    const services = await page.locator(".services").boundingBox();
+    for (const quickButton of await page.locator(".quick-column button").all()) {
+      const box = await quickButton.boundingBox();
+      assert(box.x + box.width <= quickColumn.x + quickColumn.width + 1, label + " quick withdrawal button overflows");
+      assert(box.x + box.width < services.x, label + " quick withdrawal overlaps services");
+    }
     await click(/提款.*Withdrawal/);
     await h("請選擇提款金額");
     await verify("05-quick",[".amounts"]);
@@ -190,7 +217,7 @@ async function checkFlow(browser, width, height, offline, index, receipt) {
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || "/usr/bin/chromium",args:["--no-sandbox"]});
   try {
-    const modes = preview ? [false,true] : [false];
+    const modes = process.env.ATM_OFFLINE_ONLY ? [true] : preview ? [false,true] : [false];
     await Promise.all(modes.map(async offline=>{
       for(const [index,[width,height]] of dimensions.entries()){
         const choices = process.env.ATM_SCREEN_ONLY ? [1] : [0,1];

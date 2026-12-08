@@ -182,10 +182,13 @@ p {
 .pill strong {
   display: inline-grid;
   place-items: center;
-  border: 2px solid var(--blue);
+  border: max(1px, .075em) solid var(--blue);
   border-radius: 50%;
-  min-width: 48px;
-  min-height: 48px;
+  box-sizing: border-box;
+  width: 2em;
+  height: 2em;
+  padding-block-start: .24em;
+  line-height: 1;
   color: var(--blue);
   font-variant-numeric: tabular-nums;
 }

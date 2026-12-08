@@ -151,7 +151,7 @@ async function takeItem(action, item) {
 }
 notes.onclick = () => takeItem("takeCash", notes);
 slip.onclick = () => {
-  if (hardwareView?.screen !== "printingReceipt" || hardwarePending) return;
+  if (slip.hidden || slip.disabled || hardwarePending) return;
   if (slip.parentElement === paperOutlet) {
     paperCenter.append(slip);
     paperOutlet.hidden = true;
@@ -204,6 +204,7 @@ for (const key of ["1","2","3","取消","4","5","6","清除","7","8","9","確認
 
 function updateHardware(view) {
   const previous = hardwareView?.screen;
+  const hadPaper = !slip.hidden;
   hardwareView = view;
   updateCamera(view.screen);
   const {screen} = view;
@@ -213,8 +214,9 @@ function updateHardware(view) {
   bankCard.hidden = screen !== "card";
   if (screen === "card" && previous !== screen) bankCard.querySelector("img").src = cardImages[view.cardId] ?? cardImages[selectedCard];
   notes.hidden = screen !== "cash";
-  slip.hidden = screen !== "printingReceipt";
-  if (slip.hidden || previous !== screen) {
+  slip.hidden = screen !== "printingReceipt" && !view.paperReady;
+  slip.disabled = view.balanceInquiry && !view.paperReady;
+  if (slip.hidden || !hadPaper) {
     paperCenter.hidden = true;
     paperOutlet.append(slip);
     paperOutlet.hidden = slip.hidden;
@@ -239,7 +241,7 @@ function updateHardware(view) {
     }
     notes.replaceChildren(stack);
   }
-  if (!slip.hidden && previous !== screen) {
+  if (!slip.hidden && !hadPaper) {
     const logo = document.createElement("img");
     logo.src = receiptLogo;
     logo.alt = "";
@@ -247,8 +249,13 @@ function updateHardware(view) {
     brand.className = "slip-brand";
     brand.textContent = "吃土銀行";
     const title = document.createElement("strong");
-    title.textContent = "提款明細";
+    title.textContent = view.balanceInquiry ? "餘額查詢明細" : "提款明細";
     slip.replaceChildren(logo,brand,title,createReceiptFields(view));
+    if (view.balanceInquiry && !view.paperReady) {
+      Promise.all(slip.getAnimations().map(animation => animation.finished)).then(() => {
+        if (hardwareView?.screen === "printingReceipt") act("receiptDispensed");
+      }).catch(() => {});
+    }
   }
   if (previous === screen) return;
   clearInterval(reminder);

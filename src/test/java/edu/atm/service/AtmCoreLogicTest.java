@@ -2,7 +2,6 @@ package edu.atm.service;
 
 import edu.atm.model.Account;
 import edu.atm.model.AtmCard;
-import edu.atm.model.TransactionRecord;
 import edu.atm.repository.AtmDataStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,7 @@ class AtmCoreLogicTest {
         dataStore = new AtmDataStore(null);
         dailyLimitPolicy = new DailyLimitPolicy();
         authService = new AuthenticationService(dataStore);
-        balanceService = new BalanceService(dataStore, dailyLimitPolicy);
+        balanceService = new BalanceService(dailyLimitPolicy);
         withdrawalService = new WithdrawalService(dataStore, dailyLimitPolicy);
     }
 
@@ -162,9 +161,40 @@ class AtmCoreLogicTest {
         var balance = balanceService.checkBalance(auth.account());
         assertEquals(12_000L, balance.balance());
 
-        TransactionRecord receiptRecord = balanceService.createBalanceInquiryReceipt(auth.card(), auth.account());
-        assertTrue(receiptRecord.isReceiptPrinted());
-        assertEquals("BALANCE_INQUIRY", receiptRecord.getTransactionType());
+        assertNotNull(balance.receiptText());
+        assertTrue(dataStore.getTransactionRecords().isEmpty());
+    }
+
+    @Test
+    void balanceInquiryPrintAndSkipBothAllowCardCollectionWithoutChangingAccounting() {
+        for (boolean print : new boolean[]{true, false}) {
+            var atm = new AtmSessionManager(java.time.Clock.systemUTC(), dataStore, authService,
+                    balanceService, withdrawalService);
+            atm.action("start", null, null, null);
+            atm.action("insert", null, "ridge", null);
+            atm.action("submitPin", null, null, "1234");
+            var details = atm.action("balance", null, null, null);
+            assertEquals("receipt", details.screen());
+            assertTrue(details.balanceInquiry());
+            assertEquals(12_000L, details.receiptDetails().availableBalance());
+            assertNull(details.receiptDetails().reference());
+            if (print) {
+                assertEquals("printingReceipt", atm.action("printReceipt", null, null, null).screen());
+                assertEquals("printingReceipt", atm.action("takeCard", null, null, null).screen());
+                var card = atm.action("receiptDispensed", null, null, null);
+                assertEquals("card", card.screen());
+                assertTrue(card.paperReady());
+            } else {
+                assertEquals("card", atm.action("skipPrint", null, null, null).screen());
+            }
+            var complete = atm.action("takeCard", null, null, null);
+            assertEquals("complete", complete.screen());
+            assertEquals(print, complete.paperReady());
+            assertTrue(complete.cashBundle().isEmpty());
+            assertFalse(atm.action("takeReceipt", null, null, null).paperReady());
+            assertEquals(12_000L, dataStore.findAccountByNumber("000056782027").orElseThrow().getBalance());
+            assertTrue(dataStore.getTransactionRecords().isEmpty());
+        }
     }
 
     @Test

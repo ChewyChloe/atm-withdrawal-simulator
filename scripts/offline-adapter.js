@@ -6,11 +6,15 @@ const failures = new Map();
 let exchangeThousand = false;
 let receiptCardId = null;
 let reference = null;
+let balanceInquiry = false;
+let paperReady = false;
 const canExchangeThousand = () => demo.amount >= 1000 && demo.amount % 100 === 0;
 function demoOpen(screen) {
   demo.screen = screen;
-  if (["standby","complete","cancelled","timeout","cardTimeout","failure"].includes(screen)) {
+  if (["standby","cancelled","timeout","cardTimeout","failure"].includes(screen) || (screen === "complete" && !paperReady)) {
     Object.assign(demo,{amount:null,transactionTime:null,withdrawalReady:false});
+    balanceInquiry = false;
+    paperReady = false;
     exchangeThousand = false;
     receiptCardId = null;
     reference = null;
@@ -37,7 +41,8 @@ async function request(path, event) {
     insufficient:{retryAmount:"amount",cancel:"cancelled"},
     confirm:{submit:"processing",submitSmallNotes:"processing",back:"menu",cancel:"cancelled"},
     cash:{takeCash:"receipt"},
-    receipt:{skipPrint:"complete",printReceipt:"printingReceipt"}, printingReceipt:{takeReceipt:"complete"},
+    receipt:{skipPrint:balanceInquiry ? "card" : "complete",printReceipt:"printingReceipt"},
+    printingReceipt:balanceInquiry ? {receiptDispensed:"card"} : {takeReceipt:"complete"},
     card:{takeCard:demo.withdrawalReady ? "cash" : "complete"},
   };
   if (Date.now() >= deadline) {
@@ -76,7 +81,13 @@ async function request(path, event) {
       demo.message = "卡片已鎖定，請洽發卡銀行。";
       demoOpen("locked");
     } else if (action === "balance" && demo.screen === "menu") {
-      demo.balance = demo.balance === null ? 50000 : null;
+      balanceInquiry = true;
+      receiptCardId = demo.cardId;
+      demo.transactionTime = new Date().toISOString();
+      demoOpen("receipt");
+    } else if (action === "takeReceipt" && paperReady) {
+      paperReady = false;
+      if (demo.screen === "complete") demoOpen("complete");
     } else if (allowed[demo.screen]?.[action]) {
       if (demo.screen === "confirm") exchangeThousand = action === "submitSmallNotes" && canExchangeThousand();
       if (action === "takeCash") {
@@ -85,18 +96,19 @@ async function request(path, event) {
           .map(part=>part.toString(16).padStart(8,"0")).join("");
       }
       if (action === "insert") demo.cardId = cardId;
+      if (action === "receiptDispensed") paperReady = true;
       if (action === "takeCard") demo.cardId = null;
       demoOpen(allowed[demo.screen][action]);
     }
   }
   const cashBundle = demo.screen === "cash" ? planCashBundle() : [];
-  const hasReceipt = ["receipt","printingReceipt"].includes(demo.screen);
+  const hasReceipt = paperReady || ["receipt","printingReceipt"].includes(demo.screen);
   const own = receiptCardId === "soil";
-  const fee = hasReceipt ? ({soil:0,ridge:5}[receiptCardId] ?? null) : null;
+  const fee = hasReceipt && !balanceInquiry ? ({soil:0,ridge:5}[receiptCardId] ?? null) : null;
   const receiptDetails = hasReceipt ? {
     terminalId:"ATM-DEMO-01",location:"吃土銀行展示點",operatorBankCode:"DEMO-01",
     issuerBankCode:own ? "DEMO-01" : "DEMO-02", maskedAccount:own ? "0000****2026" : "0000****2027",
-    transactionType:own ? "提款" : "跨行提款", reference, result:"交易成功（展示）", availableBalance:50000 - demo.amount - fee
+    transactionType:balanceInquiry ? "餘額查詢" : own ? "提款" : "跨行提款", reference, result:"交易成功（展示）", availableBalance:balanceInquiry ? 50000 : 50000 - demo.amount - fee
   } : null;
-  return {...demo,cashBundle,fee,receiptDetails,canExchangeThousand:demo.screen === "confirm" && canExchangeThousand(),remainingSeconds:demo.screen === "card" ? Math.ceil((deadline-Date.now())/1000) : 0};
+  return {...demo,balanceInquiry,paperReady,cashBundle,fee,receiptDetails,canExchangeThousand:demo.screen === "confirm" && canExchangeThousand(),remainingSeconds:demo.screen === "card" ? Math.ceil((deadline-Date.now())/1000) : 0};
 }
