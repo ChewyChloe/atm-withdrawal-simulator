@@ -37,6 +37,7 @@ function audioProbe() {
 
 async function run(browser, mode, width, height, suite, workflow) {
   const offline=mode==="offline";
+  if(!offline){const reset=await fetch(base+"/api/mock/reset",{method:"POST"});assert(reset.ok,"reset failed");}
   const context=await browser.newContext({viewport:{width,height},offline});
   const page=await context.newPage();
   page.setDefaultTimeout(9000);
@@ -327,7 +328,7 @@ async function amountExceptions(t) {
   await click(/重新輸入金額/);
   await s(t,"E14","自訂金額 60,000","顯示實際拒絕原因",async()=>{
     await t.choose(60000);await heading("無法提款");
-    assert.match(await page.locator("#stage .caption").innerText(),t.offline?/餘額不足/:/每日提款限額/);
+    assert.match(await page.locator("#stage .caption").innerText(),/每日提款限額/);
   });
   await click(/重新輸入金額/);await t.choose(1000);await heading("請確認提款資訊");
   await click("不用換鈔 Keep denominations");

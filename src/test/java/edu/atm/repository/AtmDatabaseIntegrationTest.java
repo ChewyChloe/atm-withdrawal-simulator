@@ -59,7 +59,7 @@ class AtmDatabaseIntegrationTest {
         var card = atm.view();
         assertEquals("card", card.screen());
         assertTrue(card.cashBundle().isEmpty());
-        assertEquals(49_000L, accountRepository.findById("000012342026").orElseThrow().getBalance());
+        assertEquals(14_000L, accountRepository.findById("000012342026").orElseThrow().getBalance());
         assertEquals("PENDING", transactionRepository.findAll().getFirst().getResult());
         assertEquals(50, dataStore.getCashDispenser().getThousandBillCount());
         return atm;
@@ -87,7 +87,7 @@ class AtmDatabaseIntegrationTest {
         assertEquals("cardTimeout", atm.view().screen());
         assertEquals("cardTimeout", atm.action("takeCard", null, null, null).screen());
         var restored = accountRepository.findById("000012342026").orElseThrow();
-        assertEquals(50_000L, restored.getBalance());
+        assertEquals(15_000L, restored.getBalance());
         assertEquals(0, restored.getDailyWithdrawnAmount());
         assertNull(restored.getLastWithdrawalTime());
         assertEquals("FAILED", transactionRepository.findAll().getFirst().getResult());
@@ -125,7 +125,7 @@ class AtmDatabaseIntegrationTest {
 
         // 直接從 H2 Repository 重新查詢驗證持久化結果
         Account persisted = accountRepository.findById("000012342026").orElseThrow();
-        assertEquals(42_000L, persisted.getBalance());
+        assertEquals(7_000L, persisted.getBalance());
         assertEquals(8_000L, persisted.getDailyWithdrawnAmount());
         assertEquals(today, persisted.getLastWithdrawalDate());
         assertNotNull(persisted.getLastWithdrawalTime());
@@ -155,7 +155,7 @@ class AtmDatabaseIntegrationTest {
         assertTrue(outcome.success());
 
         Account persisted = accountRepository.findById("000012342026").orElseThrow();
-        assertEquals(35_000L, persisted.getBalance());
+        assertEquals(0L, persisted.getBalance());
         assertNotNull(persisted.getLastWithdrawalTime());
         assertEquals(36, dataStore.getCashDispenser().getThousandBillCount()); // 50 - 14
         assertEquals(40, dataStore.getCashDispenser().getHundredBillCount());  // 50 - 10

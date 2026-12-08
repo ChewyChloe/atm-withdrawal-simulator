@@ -32,6 +32,14 @@ function planCashBundle() {
     : [];
 }
 async function request(path, event) {
+  if (path === "reset") {
+    demo = {screen:"standby", amount:null, balance:null, cardId:null, quickAmounts:[1000,2000,3000,5000,10000,20000]};
+    failures.clear();
+    Object.assign(demo,{withdrawalReady:false,message:null,transactionTime:null});
+    exchangeThousand = false; receiptCardId = null; reference = null; balanceInquiry = false; paperReady = false;
+    deadline = 0;
+    return {message:"ATM 測試資料已重置為初始狀態。"};
+  }
   const allowed = {
     standby:{start:"insert"}, insert:{insert:"pin",cancel:"cancelled"},
     pin:{cancel:"cancelled"},
@@ -66,7 +74,7 @@ async function request(path, event) {
     } else if (action === "select" && ["menu","quick","amount"].includes(demo.screen)) {
       demo.amount = amount;
       demo.message = amount % 100 !== 0 ? "提款金額必須為大於 0 且為 100 的倍數。"
-        : amount > 50000 ? "帳戶餘額不足。" : null;
+        : amount > 20000 ? "超過每日提款限額，今日剩餘額度：20000 元。" : amount > 15000 ? "帳戶餘額不足。" : null;
       demoOpen(demo.message ? "insufficient" : "confirm");
     } else if (action === "submitPin" && demo.screen === "pin") {
       if (pinInput === "1234") {
@@ -110,7 +118,7 @@ async function request(path, event) {
   const receiptDetails = hasReceipt ? {
     terminalId:"ATM-DEMO-01",location:"吃土銀行展示點",operatorBankCode:"DEMO-01",
     issuerBankCode:"DEMO-01", maskedAccount:"0000****2026",
-    transactionType:balanceInquiry ? "餘額查詢" : "提款", reference, result:"交易成功（展示）", availableBalance:balanceInquiry ? 50000 : 50000 - demo.amount - fee
+    transactionType:balanceInquiry ? "餘額查詢" : "提款", reference, result:"交易成功（展示）", availableBalance:balanceInquiry ? 15000 : 15000 - demo.amount - fee
   } : null;
   return {...demo,balanceInquiry,paperReady,cashBundle,fee,receiptDetails,canExchangeThousand:demo.screen === "confirm" && canExchangeThousand(),remainingSeconds:demo.screen === "card" ? Math.ceil((deadline-Date.now())/1000) : 0};
 }

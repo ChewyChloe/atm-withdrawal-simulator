@@ -106,8 +106,9 @@ public class AtmDataStore {
 
         // 帳戶資料：單日上限統一 20,000 (BR-01)
         List<Account> seedAccounts = List.of(
+                // 初始餘額低於單日上限，提款 15,100～20,000 可示範餘額不足 (8a1)，超過 20,000 示範超過限額 (8a2)
                 new Account("000012342026", 1L, "DEMO-01", "ACTIVE",
-                        50_000L, Account.DEFAULT_DAILY_LIMIT, 0L, null, null),
+                        15_000L, Account.DEFAULT_DAILY_LIMIT, 0L, null, null),
                 new Account("000099992027", 2L, "DEMO-01", "FROZEN",
                         30_000L, Account.DEFAULT_DAILY_LIMIT, 0L, null, null)
         );

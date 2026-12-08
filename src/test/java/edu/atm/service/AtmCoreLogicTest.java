@@ -100,6 +100,7 @@ class AtmCoreLogicTest {
         var auth = authService.verifyPassword("soil", "1234");
         AtmCard card = auth.card();
         Account account = auth.account();
+        account.setBalance(50_000L); // 只測單日上限，先給足夠餘額
         LocalDate day1 = LocalDate.of(2026, 12, 4);
         LocalDate day2 = day1.plusDays(1);
 
@@ -120,12 +121,24 @@ class AtmCoreLogicTest {
     }
 
     @Test
+    void uc01_8a1_8a2_seedAccountShowsBothInsufficientBalanceAndDailyLimit() {
+        var account = authService.verifyPassword("soil", "1234").account();
+        LocalDate today = LocalDate.of(2026, 12, 4);
+        // 初始餘額 15,000：16,000 在單日上限內但餘額不足
+        assertEquals(WithdrawalService.ValidationStatus.INSUFFICIENT_BALANCE,
+                withdrawalService.validateWithdrawal(account, 16_000L, false, today).status());
+        // 25,000 先被單日上限擋下（循序圖：checkDailyLimit 在 checkBalance 之前）
+        assertEquals(WithdrawalService.ValidationStatus.EXCEEDS_DAILY_LIMIT,
+                withdrawalService.validateWithdrawal(account, 25_000L, false, today).status());
+    }
+
+    @Test
     void br03_cannotDispenseCashBeforeCardIsTaken() {
         var auth = authService.verifyPassword("soil", "1234");
         var outcome = withdrawalService.completeWithdrawal(auth.card(), auth.account(), 1_000L, false, false);
         assertFalse(outcome.success());
         assertEquals(WithdrawalService.ValidationStatus.CARD_NOT_TAKEN, outcome.status());
-        assertEquals(50_000L, auth.account().getBalance()); // 餘額未被扣除
+        assertEquals(15_000L, auth.account().getBalance()); // 餘額未被扣除
     }
 
     @Test
@@ -159,7 +172,7 @@ class AtmCoreLogicTest {
     void req2_balanceInquiryAndReceiptGeneration() {
         var auth = authService.verifyPassword("soil", "1234");
         var balance = balanceService.checkBalance(auth.account());
-        assertEquals(50_000L, balance.balance());
+        assertEquals(15_000L, balance.balance());
 
         assertNotNull(balance.receiptText());
         assertTrue(dataStore.getTransactionRecords().isEmpty());
@@ -176,7 +189,7 @@ class AtmCoreLogicTest {
             var details = atm.action("balance", null, null, null);
             assertEquals("receipt", details.screen());
             assertTrue(details.balanceInquiry());
-            assertEquals(50_000L, details.receiptDetails().availableBalance());
+            assertEquals(15_000L, details.receiptDetails().availableBalance());
             assertNull(details.receiptDetails().reference());
             if (print) {
                 assertEquals("printingReceipt", atm.action("printReceipt", null, null, null).screen());
@@ -192,7 +205,7 @@ class AtmCoreLogicTest {
             assertEquals(print, complete.paperReady());
             assertTrue(complete.cashBundle().isEmpty());
             assertFalse(atm.action("takeReceipt", null, null, null).paperReady());
-            assertEquals(50_000L, dataStore.findAccountByNumber("000012342026").orElseThrow().getBalance());
+            assertEquals(15_000L, dataStore.findAccountByNumber("000012342026").orElseThrow().getBalance());
             assertTrue(dataStore.getTransactionRecords().isEmpty());
         }
     }
@@ -213,7 +226,7 @@ class AtmCoreLogicTest {
         // 模擬伺服器重啟，重新從同一個 JSON 檔讀取
         AtmDataStore store2 = new AtmDataStore(jsonFile);
         Account reloadedAccount = store2.findAccountByNumber("000012342026").orElseThrow();
-        assertEquals(47_000L, reloadedAccount.getBalance());
+        assertEquals(12_000L, reloadedAccount.getBalance());
         assertEquals(1, store2.getTransactionRecords().size());
         assertTrue(store2.getTransactionRecords().get(0).isExchangeHundredBills());
     }

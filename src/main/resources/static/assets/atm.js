@@ -119,6 +119,22 @@ function button(label, action, css = "") {
   return b;
 }
 document.querySelector("#start-actions").append(button("開始使用", () => act("start")));
+// 展示用：一鍵恢復帳戶餘額、鎖卡狀態、交易紀錄與鈔票庫存
+document.querySelector("#reset-data").onclick = async () => {
+  if (busy || !confirm("確定要重置測試資料嗎？\n帳戶餘額、鎖卡狀態、交易紀錄與鈔票庫存都會恢復為初始值，進行中的操作會結束。")) return;
+  busy = true;
+  actionVersion++;
+  notice.textContent = "";
+  try {
+    await request("reset", {});
+    render(await request("screen"));
+    startNotice.textContent = "測試資料已重置。";
+  } catch (e) {
+    notice.textContent = "無法重置測試資料，請稍後再試";
+  } finally {
+    busy = false;
+  }
+};
 let actionVersion = 0;
 async function act(action, amount, details = {}) {
   if (busy) return;
