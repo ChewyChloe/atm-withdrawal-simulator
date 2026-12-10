@@ -45,11 +45,11 @@ public class WithdrawalService {
     public enum ValidationStatus {
         OK,
         ABNORMAL_ACCOUNT,             // BR-04 / UC-01 8a3
-        INVALID_AMOUNT,               // 非正整數或非百元倍數
+        INVALID_AMOUNT,               // BR-08 / UC-01 7a1：非正整數或非百元倍數
         EXCEEDS_DAILY_LIMIT,          // BR-01 / UC-01 8a2
         INSUFFICIENT_BALANCE,         // UC-01 8a1
         INSUFFICIENT_ATM_CASH,        // BR-05 / UC-01 8a4
-        CARD_NOT_TAKEN                // BR-03 / UC-01 11a1
+        CARD_NOT_TAKEN                // BR-03 / BR-09 / UC-01 13a1
     }
 
     public record ValidationResult(
@@ -100,7 +100,7 @@ public class WithdrawalService {
                     "帳戶狀態異常（凍結或已結清），無法提款。");
         }
 
-        // 2. 金額格式檢查（必須為正數且為 100 元倍數）
+        // 2. 金額格式檢查（必須為正數且為 100 元倍數，對應 BR-08 / UC-01 7a1）
         if (amount <= 0 || amount % 100 != 0) {
             return new ValidationResult(ValidationStatus.INVALID_AMOUNT, false, false, 0L, List.of(),
                     "提款金額必須為大於 0 且為 100 的倍數。");
@@ -184,6 +184,7 @@ public class WithdrawalService {
             // Match H2 TIMESTAMP precision so the saved debit can be compared during reversal.
             var debitTime = stored.getLastWithdrawalTime().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
             stored.setLastWithdrawalTime(debitTime);
+            // 依 BR-02 / BR-07，僅提款會建立交易紀錄，且登入成功時已將 failCount 歸零，故此處寫入值固定為 0
             var record = TransactionRecord.createRecord(dataStore.nextTransactionId(), ATM_ID, card.getCardNumber(),
                     stored.getAccountNumber(), amount, check.fee(), "WITHDRAWAL", check.effectiveExchangeHundredBills(),
                     "PENDING", card.getFailCount());
